@@ -34,24 +34,6 @@ class RequerimientosService extends BaseService {
       throw this.handleError(error)
     }
   }
-
-  async getConsolidado(params = {}) {
-    try {
-      const { data } = await httpClient.get(this.resourcePath('/consolidado'), { params })
-      return data
-    } catch (error) {
-      throw this.handleError(error)
-    }
-  }
-
-  async getProveedores(params = {}) {
-    try {
-      const { data } = await httpClient.get(this.resourcePath('/proveedores'), { params })
-      return data
-    } catch (error) {
-      throw this.handleError(error)
-    }
-  }
 }
 
 export const requerimientosService = new RequerimientosService()

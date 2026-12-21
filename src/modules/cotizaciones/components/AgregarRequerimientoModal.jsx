@@ -1,6 +1,6 @@
 import { useEffect, useState, useCallback } from 'react'
-import { requerimientosService } from '@/modules/compras/services/requerimientosService'
-import { cotizacionesService } from '@/modules/compras/services/cotizacionesService'
+import { requerimientosService } from '@/modules/requerimientos/services/requerimientosService'
+import { cotizacionesService } from '@/modules/cotizaciones/services/cotizacionesService'
 import { SkeletonTable } from '@/shared/components/skeleton'
 import { useDelayedLoading } from '@/shared/hooks/useDelayedLoading'
 

@@ -1,8 +1,8 @@
 import { useEffect, useState, useCallback } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { cotizacionesService } from '@/modules/compras/services/cotizacionesService'
-import { EditarCotizacionModal } from '@/modules/compras/components/EditarCotizacionModal'
-import { AgregarRequerimientoModal } from '@/modules/compras/components/AgregarRequerimientoModal'
+import { cotizacionesService } from '@/modules/cotizaciones/services/cotizacionesService'
+import { EditarCotizacionModal } from '@/modules/cotizaciones/components/EditarCotizacionModal'
+import { AgregarRequerimientoModal } from '@/modules/cotizaciones/components/AgregarRequerimientoModal'
 import { Skeleton, SkeletonTable } from '@/shared/components/skeleton'
 import { useDelayedLoading } from '@/shared/hooks/useDelayedLoading'
 

@@ -1,5 +1,5 @@
 import { useEffect, useState, useMemo } from 'react'
-import { requerimientosService } from '@/modules/compras/services/requerimientosService'
+import { requerimientosService } from '@/modules/requerimientos/services/requerimientosService'
 import { Skeleton, SkeletonTable } from '@/shared/components/skeleton'
 import { useDelayedLoading } from '@/shared/hooks/useDelayedLoading'
 

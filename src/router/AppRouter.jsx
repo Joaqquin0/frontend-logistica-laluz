@@ -3,8 +3,11 @@ import { ProtectedRoute } from '@/core/auth/ProtectedRoute'
 import { MainLayout } from '@/shared/layouts/MainLayout'
 import { LoginPage } from '@/modules/auth/pages/LoginPage'
 import { DashboardPage } from '@/modules/dashboard/pages/DashboardPage'
-import { ComprasPage } from '@/modules/compras/pages/ComprasPage'
-import { CotizacionDetallePage } from '@/modules/compras/pages/CotizacionDetallePage'
+import { RequerimientosPage } from '@/modules/requerimientos/pages/RequerimientosPage'
+import { CotizacionesPage } from '@/modules/cotizaciones/pages/CotizacionesPage'
+import { CotizacionDetallePage } from '@/modules/cotizaciones/pages/CotizacionDetallePage'
+import { ConsolidadoPage } from '@/modules/consolidado/pages/ConsolidadoPage'
+import { ProveedoresPage } from '@/modules/proveedores/pages/ProveedoresPage'
 import { MovimientosPage } from '@/modules/movimientos/pages/MovimientosPage'
 
 export function AppRouter() {
@@ -15,24 +18,11 @@ export function AppRouter() {
       <Route element={<ProtectedRoute />}>
         <Route element={<MainLayout />}>
           <Route path="/panel" element={<DashboardPage />} />
-          <Route
-            path="/requerimientos"
-            element={<ComprasPage key="requerimientos" section="requerimientos" />}
-          />
-          <Route
-            path="/cotizaciones"
-            element={<ComprasPage key="cotizaciones" section="cotizaciones" />}
-          />
+          <Route path="/requerimientos" element={<RequerimientosPage />} />
+          <Route path="/cotizaciones" element={<CotizacionesPage />} />
           <Route path="/cotizaciones/:id" element={<CotizacionDetallePage />} />
-          <Route
-            path="/consolidado"
-            element={<ComprasPage key="consolidado" section="consolidado" />}
-          />
-          <Route
-            path="/proveedores"
-            element={<ComprasPage key="proveedores" section="proveedores" />}
-          />
-          <Route path="/compras" element={<Navigate to="/requerimientos" replace />} />
+          <Route path="/consolidado" element={<ConsolidadoPage />} />
+          <Route path="/proveedores" element={<ProveedoresPage />} />
           <Route path="/movimientos" element={<MovimientosPage />} />
         </Route>
       </Route>

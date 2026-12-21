@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { cotizacionesService } from '@/modules/compras/services/cotizacionesService'
+import { cotizacionesService } from '@/modules/cotizaciones/services/cotizacionesService'
 
 const EMPRESAS = [
   'BDV0004',

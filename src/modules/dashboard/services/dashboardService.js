@@ -1,5 +1,5 @@
-import { requerimientosService } from '@/modules/compras/services/requerimientosService'
-import { cotizacionesService } from '@/modules/compras/services/cotizacionesService'
+import { requerimientosService } from '@/modules/requerimientos/services/requerimientosService'
+import { cotizacionesService } from '@/modules/cotizaciones/services/cotizacionesService'
 
 export const dashboardService = {
   async getEmpresasResumen(params = {}) {
