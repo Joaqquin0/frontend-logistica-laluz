@@ -1,0 +1,5 @@
+export { Skeleton } from '@/shared/components/skeleton/Skeleton'
+export { SkeletonCard } from '@/shared/components/skeleton/SkeletonCard'
+export { SkeletonTable } from '@/shared/components/skeleton/SkeletonTable'
+export { SkeletonList, SkeletonListItem } from '@/shared/components/skeleton/SkeletonList'
+export { SkeletonProfile } from '@/shared/components/skeleton/SkeletonProfile'

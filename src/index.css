@@ -1,0 +1,69 @@
+@import "tailwindcss";
+
+@theme {
+  --color-brand-red: #B11A1A;
+  --color-brand-red-dark: #8F1414;
+  --color-brand-gray: #8B8889;
+  --color-skeleton-base: #E6E6E8;
+  --color-skeleton-highlight: #F4F4F6;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-skeleton-base: #2C2C30;
+    --color-skeleton-highlight: #3A3A40;
+  }
+}
+
+@keyframes skeleton-shimmer {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+@keyframes content-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.skeleton-shimmer {
+  position: relative;
+  overflow: hidden;
+  background-color: var(--color-skeleton-base);
+}
+
+.skeleton-shimmer::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    var(--color-skeleton-highlight) 50%,
+    transparent 100%
+  );
+  animation: skeleton-shimmer 1.7s ease-in-out infinite;
+}
+
+.animate-fade-in {
+  animation: content-fade-in 200ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton-shimmer::after {
+    animation: none;
+    display: none;
+  }
+
+  .animate-fade-in {
+    animation: none;
+  }
+}

@@ -1,0 +1,1045 @@
+{
+  "info": {
+    "_postman_id": "e549ea86-80f7-4f16-b9bc-3f0e98404c73",
+    "name": "laluz",
+    "description": "API de Logística y Autenticación (admin) — Clínica La Luz\nURL base: https://apiclinicalaluz.clinicalaluz.pe/api/v1",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "_exporter_id": "36348577"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{token}}",
+        "type": "string"
+      }
+    ]
+  },
+  "item": [
+    {
+      "name": "Autentificación",
+      "item": [
+        {
+          "name": "POST /auth/login",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const json = pm.response.json();",
+                  "if (json?.data?.access_token) {",
+                  "  pm.collectionVariables.set('token', json.data.access_token);",
+                  "}",
+                  "if (json?.data?.refresh_token) {",
+                  "  pm.collectionVariables.set('refresh_token', json.data.refresh_token);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"sistema@clinicalaluz.com.pe\",\n  \"password\": \"Sistem@123\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{URL}}/auth/login",
+              "host": [
+                "{{URL}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
+            },
+            "description": "Inicio de sesión admin. Guarda automáticamente access_token y refresh_token en las variables de la colección."
+          },
+          "response": []
+        },
+        {
+          "name": "POST /auth/refresh",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const json = pm.response.json();",
+                  "if (json?.data?.access_token) {",
+                  "  pm.collectionVariables.set('token', json.data.access_token);",
+                  "}",
+                  "if (json?.data?.refresh_token) {",
+                  "  pm.collectionVariables.set('refresh_token', json.data.refresh_token);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"refresh_token\": \"{{refresh_token}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{URL}}/auth/refresh",
+              "host": [
+                "{{URL}}"
+              ],
+              "path": [
+                "auth",
+                "refresh"
+              ]
+            },
+            "description": "Renueva access_token y refresh_token sin volver a ingresar credenciales."
+          },
+          "response": []
+        },
+        {
+          "name": "POST /admin/auth/logout",
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"refresh_token\": \"{{refresh_token}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{URL}}/admin/auth/logout",
+              "host": [
+                "{{URL}}"
+              ],
+              "path": [
+                "admin",
+                "auth",
+                "logout"
+              ]
+            },
+            "description": "Revoca el refresh_token y cierra la sesión actual."
+          },
+          "response": []
+        },
+        {
+          "name": "POST /admin/auth/logout-all",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{URL}}/admin/auth/logout-all",
+              "host": [
+                "{{URL}}"
+              ],
+              "path": [
+                "admin",
+                "auth",
+                "logout-all"
+              ]
+            },
+            "description": "Cierra la sesión en todos los dispositivos del usuario autenticado."
+          },
+          "response": []
+        },
+        {
+          "name": "GET /admin/auth/me",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{URL}}/admin/auth/me",
+              "host": [
+                "{{URL}}"
+              ],
+              "path": [
+                "admin",
+                "auth",
+                "me"
+              ]
+            },
+            "description": "Perfil del usuario autenticado."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Logística",
+      "item": [
+        {
+          "name": "Requerimientos (HIS)",
+          "item": [
+            {
+              "name": "GET /admin/logistica/empresas",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{URL}}/admin/logistica/empresas",
+                  "host": [
+                    "{{URL}}"
+                  ],
+                  "path": [
+                    "admin",
+                    "logistica",
+                    "empresas"
+                  ],
+                  "query": [
+                    {
+                      "key": "desde",
+                      "value": "2026-11-18",
+                      "disabled": true
+                    },
+                    {
+                      "key": "hasta",
+                      "value": "2026-12-18",
+                      "disabled": true
+                    }
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "GET /admin/logistica/requerimientos",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{URL}}/admin/logistica/requerimientos",
+                  "host": [
+                    "{{URL}}"
+                  ],
+                  "path": [
+                    "admin",
+                    "logistica",
+                    "requerimientos"
+                  ],
+                  "query": [
+                    {
+                      "key": "empresa_db",
+                      "value": "SELUCE",
+                      "disabled": true
+                    },
+                    {
+                      "key": "desde",
+                      "value": "2026-11-18",
+                      "disabled": true
+                    },
+                    {
+                      "key": "hasta",
+                      "value": "2026-12-18",
+                      "disabled": true
+                    },
+                    {
+                      "key": "estado",
+                      "value": "A",
+                      "description": "S, A, C o X",
+                      "disabled": true
+                    },
+                    {
+                      "key": "buscar",
+                      "value": "",
+                      "disabled": true
+                    }
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "GET /admin/logistica/requerimientos/{empresa}/{ano}/{periodo}/{num}",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{URL}}/admin/logistica/requerimientos/CLTACNA_TEST/2026/12/145",
+                  "host": [
+                    "{{URL}}"
+                  ],
+                  "path": [
+                    "admin",
+                    "logistica",
+                    "requerimientos",
+                    "CLTACNA_TEST",
+                    "2026",
+                    "12",
+                    "145"
+                  ]
+                },
+                "description": "Detalle de requerimiento (ej. /admin/logistica/requerimientos/SELUCE/2026/12/145)."
+              },
+              "response": []
+            },
+            {
+              "name": "GET /admin/logistica/consolidado",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{URL}}/admin/logistica/consolidado",
+                  "host": [
+                    "{{URL}}"
+                  ],
+                  "path": [
+                    "admin",
+                    "logistica",
+                    "consolidado"
+                  ],
+                  "query": [
+                    {
+                      "key": "empresa_db",
+                      "value": "SELUCE",
+                      "disabled": true
+                    },
+                    {
+                      "key": "desde",
+                      "value": "2026-11-18",
+                      "disabled": true
+                    },
+                    {
+                      "key": "hasta",
+                      "value": "2026-12-18",
+                      "disabled": true
+                    },
+                    {
+                      "key": "estado",
+                      "value": "A",
+                      "description": "Por defecto A; o todos",
+                      "disabled": true
+                    },
+                    {
+                      "key": "buscar",
+                      "value": "",
+                      "disabled": true
+                    }
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "GET /admin/logistica/proveedores",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{URL}}/admin/logistica/proveedores?buscar=med",
+                  "host": [
+                    "{{URL}}"
+                  ],
+                  "path": [
+                    "admin",
+                    "logistica",
+                    "proveedores"
+                  ],
+                  "query": [
+                    {
+                      "key": "buscar",
+                      "value": "med",
+                      "description": "Mínimo 3 caracteres"
+                    },
+                    {
+                      "key": "empresa_db",
+                      "value": "BDV0004",
+                      "disabled": true
+                    }
+                  ]
+                }
+              },
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "Cotizaciones",
+          "item": [
+            {
+              "name": "GET /admin/logistica/cotizaciones",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{URL}}/admin/logistica/cotizaciones",
+                  "host": [
+                    "{{URL}}"
+                  ],
+                  "path": [
+                    "admin",
+                    "logistica",
+                    "cotizaciones"
+                  ],
+                  "query": [
+                    {
+                      "key": "estado",
+                      "value": "borrador",
+                      "disabled": true
+                    },
+                    {
+                      "key": "buscar",
+                      "value": "",
+                      "disabled": true
+                    },
+                    {
+                      "key": "per_page",
+                      "value": "15",
+                      "disabled": true
+                    }
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "POST /admin/logistica/cotizaciones",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"titulo\": \"Insumos de laboratorio – diciembre\",\n  \"moneda\": \"PEN\",\n  \"fecha_limite\": \"2026-12-23\",\n  \"observacion\": \"Entrega en Sede Central\",\n  \"agrupar_por_descripcion\": true,\n  \"requerimientos\": [\n    {\n      \"empresa_db\": \"SELUCE\",\n      \"ano_periodo\": \"2026\",\n      \"cod_periodo\": \"12\",\n      \"num_requeri\": \"145\"\n    },\n    {\n      \"empresa_db\": \"BDV0004\",\n      \"ano_periodo\": \"2026\",\n      \"cod_periodo\": \"12\",\n      \"num_requeri\": \"88\",\n      \"articulos\": [\"330102\", \"330513\"]\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{URL}}/admin/logistica/cotizaciones",
+                  "host": [
+                    "{{URL}}"
+                  ],
+                  "path": [
+                    "admin",
+                    "logistica",
+                    "cotizaciones"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "GET /admin/logistica/cotizaciones/:id",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{URL}}/admin/logistica/cotizaciones/:id",
+                  "host": [
+                    "{{URL}}"
+                  ],
+                  "path": [
+                    "admin",
+                    "logistica",
+                    "cotizaciones",
+                    ":id"
+                  ],
+                  "variable": [
+                    {
+                      "key": "id",
+                      "value": "1"
+                    }
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "PUT /admin/logistica/cotizaciones/:id",
+              "request": {
+                "method": "PUT",
+                "header": [],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"titulo\": \"Insumos de laboratorio – diciembre (actualizado)\",\n  \"moneda\": \"PEN\",\n  \"fecha_limite\": \"2026-12-26\",\n  \"observacion\": \"Entrega en Sede Central\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{URL}}/admin/logistica/cotizaciones/:id",
+                  "host": [
+                    "{{URL}}"
+                  ],
+                  "path": [
+                    "admin",
+                    "logistica",
+                    "cotizaciones",
+                    ":id"
+                  ],
+                  "variable": [
+                    {
+                      "key": "id",
+                      "value": "1"
+                    }
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "PATCH /admin/logistica/cotizaciones/:id/estado",
+              "request": {
+                "method": "PATCH",
+                "header": [],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"estado\": \"en_cotizacion\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{URL}}/admin/logistica/cotizaciones/:id/estado",
+                  "host": [
+                    "{{URL}}"
+                  ],
+                  "path": [
+                    "admin",
+                    "logistica",
+                    "cotizaciones",
+                    ":id",
+                    "estado"
+                  ],
+                  "variable": [
+                    {
+                      "key": "id",
+                      "value": "1"
+                    }
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "POST /admin/logistica/cotizaciones/:id/requerimientos",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"requerimientos\": [\n    {\n      \"empresa_db\": \"SELUCE\",\n      \"ano_periodo\": \"2026\",\n      \"cod_periodo\": \"12\",\n      \"num_requeri\": \"146\"\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{URL}}/admin/logistica/cotizaciones/:id/requerimientos",
+                  "host": [
+                    "{{URL}}"
+                  ],
+                  "path": [
+                    "admin",
+                    "logistica",
+                    "cotizaciones",
+                    ":id",
+                    "requerimientos"
+                  ],
+                  "variable": [
+                    {
+                      "key": "id",
+                      "value": "1"
+                    }
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "PUT /admin/logistica/cotizaciones/:id/items/:itemId",
+              "request": {
+                "method": "PUT",
+                "header": [],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"descripcion\": \"Guantes estériles talla M\",\n  \"unidad\": \"CAJA\",\n  \"cantidad\": 10,\n  \"orden\": 1\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{URL}}/admin/logistica/cotizaciones/:id/items/:itemId",
+                  "host": [
+                    "{{URL}}"
+                  ],
+                  "path": [
+                    "admin",
+                    "logistica",
+                    "cotizaciones",
+                    ":id",
+                    "items",
+                    ":itemId"
+                  ],
+                  "variable": [
+                    {
+                      "key": "id",
+                      "value": "1"
+                    },
+                    {
+                      "key": "itemId",
+                      "value": "1"
+                    }
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "DELETE /admin/logistica/cotizaciones/:id/items/:itemId",
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{URL}}/admin/logistica/cotizaciones/:id/items/:itemId",
+                  "host": [
+                    "{{URL}}"
+                  ],
+                  "path": [
+                    "admin",
+                    "logistica",
+                    "cotizaciones",
+                    ":id",
+                    "items",
+                    ":itemId"
+                  ],
+                  "variable": [
+                    {
+                      "key": "id",
+                      "value": "1"
+                    },
+                    {
+                      "key": "itemId",
+                      "value": "1"
+                    }
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "POST /admin/logistica/cotizaciones/:id/items/unir",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"item_ids\": [3, 7],\n  \"descripcion\": \"Descripción unificada\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{URL}}/admin/logistica/cotizaciones/:id/items/unir",
+                  "host": [
+                    "{{URL}}"
+                  ],
+                  "path": [
+                    "admin",
+                    "logistica",
+                    "cotizaciones",
+                    ":id",
+                    "items",
+                    "unir"
+                  ],
+                  "variable": [
+                    {
+                      "key": "id",
+                      "value": "1"
+                    }
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "POST /admin/logistica/cotizaciones/:id/proveedores",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"razon_social\": \"Proveedor Médico S.A.C.\",\n  \"ruc\": \"20123456789\",\n  \"cod_proveedor_his\": \"00123\",\n  \"celular\": \"999888777\",\n  \"forma_pago\": \"Crédito 30 días\",\n  \"tiempo_entrega\": \"3 días hábiles\",\n  \"validez_oferta\": \"15 días\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{URL}}/admin/logistica/cotizaciones/:id/proveedores",
+                  "host": [
+                    "{{URL}}"
+                  ],
+                  "path": [
+                    "admin",
+                    "logistica",
+                    "cotizaciones",
+                    ":id",
+                    "proveedores"
+                  ],
+                  "variable": [
+                    {
+                      "key": "id",
+                      "value": "1"
+                    }
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "PUT /admin/logistica/cotizaciones/:id/proveedores/:provId",
+              "request": {
+                "method": "PUT",
+                "header": [],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"razon_social\": \"Proveedor Médico S.A.C.\",\n  \"ruc\": \"20123456789\",\n  \"cod_proveedor_his\": \"00123\",\n  \"celular\": \"999888777\",\n  \"forma_pago\": \"Crédito 30 días\",\n  \"tiempo_entrega\": \"2 días hábiles\",\n  \"validez_oferta\": \"15 días\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{URL}}/admin/logistica/cotizaciones/:id/proveedores/:provId",
+                  "host": [
+                    "{{URL}}"
+                  ],
+                  "path": [
+                    "admin",
+                    "logistica",
+                    "cotizaciones",
+                    ":id",
+                    "proveedores",
+                    ":provId"
+                  ],
+                  "variable": [
+                    {
+                      "key": "id",
+                      "value": "1"
+                    },
+                    {
+                      "key": "provId",
+                      "value": "1"
+                    }
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "DELETE /admin/logistica/cotizaciones/:id/proveedores/:provId",
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{URL}}/admin/logistica/cotizaciones/:id/proveedores/:provId",
+                  "host": [
+                    "{{URL}}"
+                  ],
+                  "path": [
+                    "admin",
+                    "logistica",
+                    "cotizaciones",
+                    ":id",
+                    "proveedores",
+                    ":provId"
+                  ],
+                  "variable": [
+                    {
+                      "key": "id",
+                      "value": "1"
+                    },
+                    {
+                      "key": "provId",
+                      "value": "1"
+                    }
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "PUT /admin/logistica/cotizaciones/:id/proveedores/:provId/precios",
+              "request": {
+                "method": "PUT",
+                "header": [],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"precios\": [\n    {\n      \"item_id\": 1,\n      \"precio_unitario\": 12.5,\n      \"incluye_igv\": true,\n      \"marca\": \"3M\",\n      \"disponible\": true,\n      \"observacion\": \"Stock inmediato\"\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{URL}}/admin/logistica/cotizaciones/:id/proveedores/:provId/precios",
+                  "host": [
+                    "{{URL}}"
+                  ],
+                  "path": [
+                    "admin",
+                    "logistica",
+                    "cotizaciones",
+                    ":id",
+                    "proveedores",
+                    ":provId",
+                    "precios"
+                  ],
+                  "variable": [
+                    {
+                      "key": "id",
+                      "value": "1"
+                    },
+                    {
+                      "key": "provId",
+                      "value": "1"
+                    }
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "GET /admin/logistica/cotizaciones/:id/cuadro",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{URL}}/admin/logistica/cotizaciones/:id/cuadro",
+                  "host": [
+                    "{{URL}}"
+                  ],
+                  "path": [
+                    "admin",
+                    "logistica",
+                    "cotizaciones",
+                    ":id",
+                    "cuadro"
+                  ],
+                  "variable": [
+                    {
+                      "key": "id",
+                      "value": "1"
+                    }
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "POST /admin/logistica/cotizaciones/:id/adjudicar",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"modo\": \"mejor_precio\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{URL}}/admin/logistica/cotizaciones/:id/adjudicar",
+                  "host": [
+                    "{{URL}}"
+                  ],
+                  "path": [
+                    "admin",
+                    "logistica",
+                    "cotizaciones",
+                    ":id",
+                    "adjudicar"
+                  ],
+                  "variable": [
+                    {
+                      "key": "id",
+                      "value": "1"
+                    }
+                  ]
+                },
+                "description": "También acepta {\"items\": [{\"item_id\": 1, \"precio_id\": 2}]}."
+              },
+              "response": []
+            },
+            {
+              "name": "GET /admin/logistica/cotizaciones/:id/excel",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{URL}}/admin/logistica/cotizaciones/:id/excel?tipo=cuadro",
+                  "host": [
+                    "{{URL}}"
+                  ],
+                  "path": [
+                    "admin",
+                    "logistica",
+                    "cotizaciones",
+                    ":id",
+                    "excel"
+                  ],
+                  "query": [
+                    {
+                      "key": "tipo",
+                      "value": "cuadro",
+                      "description": "solicitud o cuadro"
+                    },
+                    {
+                      "key": "proveedor_id",
+                      "value": "1",
+                      "description": "Requerido si tipo=solicitud",
+                      "disabled": true
+                    }
+                  ],
+                  "variable": [
+                    {
+                      "key": "id",
+                      "value": "1"
+                    }
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "POST /admin/logistica/cotizaciones/:id/whatsapp",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"proveedor_ids\": [1],\n  \"mensaje\": \"Estimado proveedor, adjuntamos solicitud de cotización.\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{URL}}/admin/logistica/cotizaciones/:id/whatsapp",
+                  "host": [
+                    "{{URL}}"
+                  ],
+                  "path": [
+                    "admin",
+                    "logistica",
+                    "cotizaciones",
+                    ":id",
+                    "whatsapp"
+                  ],
+                  "variable": [
+                    {
+                      "key": "id",
+                      "value": "1"
+                    }
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "POST /admin/logistica/cotizaciones/:id/proveedores/:provId/importar",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "body": {
+                  "mode": "formdata",
+                  "formdata": [
+                    {
+                      "key": "archivo",
+                      "type": "file",
+                      "src": []
+                    }
+                  ]
+                },
+                "url": {
+                  "raw": "{{URL}}/admin/logistica/cotizaciones/:id/proveedores/:provId/importar",
+                  "host": [
+                    "{{URL}}"
+                  ],
+                  "path": [
+                    "admin",
+                    "logistica",
+                    "cotizaciones",
+                    ":id",
+                    "proveedores",
+                    ":provId",
+                    "importar"
+                  ],
+                  "variable": [
+                    {
+                      "key": "id",
+                      "value": "1"
+                    },
+                    {
+                      "key": "provId",
+                      "value": "1"
+                    }
+                  ]
+                },
+                "description": "Importa el archivo .xlsx devuelto por el proveedor (máximo 5 MB)."
+              },
+              "response": []
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "URL",
+      "value": "https://apiclinicalaluz.clinicalaluz.pe/api/v1"
+    },
+    {
+      "key": "token",
+      "value": ""
+    },
+    {
+      "key": "refresh_token",
+      "value": ""
+    }
+  ]
+}
