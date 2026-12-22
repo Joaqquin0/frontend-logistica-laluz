@@ -4,6 +4,7 @@ import { cotizacionesService } from '@/modules/cotizaciones/services/cotizacione
 import { EditarCotizacionModal } from '@/modules/cotizaciones/components/EditarCotizacionModal'
 import { AgregarRequerimientoModal } from '@/modules/cotizaciones/components/AgregarRequerimientoModal'
 import { AgregarProveedorModal } from '@/modules/cotizaciones/components/AgregarProveedorModal'
+import { EditarProveedorModal } from '@/modules/cotizaciones/components/EditarProveedorModal'
 import { EditarItemModal } from '@/modules/cotizaciones/components/EditarItemModal'
 import { Skeleton, SkeletonTable } from '@/shared/components/skeleton'
 import { useDelayedLoading } from '@/shared/hooks/useDelayedLoading'
@@ -629,71 +630,23 @@ export function CotizacionDetallePage() {
           setReloadKey((k) => k + 1)
         }}
       />
-      {selectedProveedor && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-          <div className="w-full max-w-lg max-h-[85vh] flex flex-col bg-white rounded-2xl shadow-lg border border-neutral-200 overflow-hidden">
-            <div className="px-6 py-4 border-b border-neutral-200 flex items-center justify-between shrink-0">
-              <div className="min-w-0">
-                <h2 className="text-lg font-bold text-neutral-900 truncate">
-                  {selectedProveedor.razon_social ?? 'Proveedor'}
-                </h2>
-                <p className="text-xs text-brand-gray">
-                  RUC: {selectedProveedor.ruc ?? '—'}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setSelectedProveedor(null)}
-                className="text-neutral-400 hover:text-neutral-700 text-xl leading-none px-2 cursor-pointer"
-                aria-label="Cerrar"
-              >
-                ×
-              </button>
-            </div>
-
-            <div className="p-6 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
-              {Object.entries(selectedProveedor)
-                .filter(([key]) => key !== 'whatsapp_url')
-                .map(([key, value]) => (
-                  <div key={key} className="space-y-0.5">
-                    <p className="text-[11px] font-semibold uppercase text-brand-gray">
-                      {key.replace(/_/g, ' ')}
-                    </p>
-                    <p className="text-neutral-800 break-words">
-                      {value === null || value === undefined || value === ''
-                        ? '—'
-                        : typeof value === 'object'
-                          ? JSON.stringify(value)
-                          : String(value)}
-                    </p>
-                  </div>
-                ))}
-            </div>
-
-            <div className="px-6 py-3 border-t border-neutral-200 bg-neutral-50 flex items-center justify-between shrink-0">
-              {selectedProveedor.whatsapp_url ? (
-                <a
-                  href={selectedProveedor.whatsapp_url}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center px-3.5 py-2 rounded-lg text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 transition-colors"
-                >
-                  Abrir WhatsApp
-                </a>
-              ) : (
-                <span />
-              )}
-              <button
-                type="button"
-                onClick={() => setSelectedProveedor(null)}
-                className="px-4 py-2 rounded-lg border border-neutral-300 bg-white text-sm font-medium text-neutral-700 hover:bg-neutral-100 cursor-pointer"
-              >
-                Cerrar
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <EditarProveedorModal
+        key={selectedProveedor?.id ?? 'prov-closed'}
+        proveedor={selectedProveedor}
+        cotizacionId={id}
+        canEdit={canEdit}
+        onClose={() => setSelectedProveedor(null)}
+        onUpdated={() => {
+          setSuccessMsg('Proveedor actualizado correctamente.')
+          setLoading(true)
+          setReloadKey((k) => k + 1)
+        }}
+        onDeleted={() => {
+          setSuccessMsg('Proveedor eliminado correctamente.')
+          setLoading(true)
+          setReloadKey((k) => k + 1)
+        }}
+      />
       <EditarItemModal
         key={selectedItem?.id ?? 'closed'}
         item={selectedItem}

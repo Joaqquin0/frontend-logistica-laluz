@@ -40,6 +40,57 @@ function toCotizacionReq(row) {
   }
 }
 
+function parseSortableDate(value) {
+  if (typeof value !== 'string') return null
+  const trimmed = value.trim()
+  // DD/MM/YYYY or DD-MM-YYYY
+  const dmy = trimmed.match(/^(\d{2})[/-](\d{2})[/-](\d{4})(?:\s.*)?$/)
+  if (dmy) {
+    const ms = Date.UTC(Number(dmy[3]), Number(dmy[2]) - 1, Number(dmy[1]))
+    return Number.isNaN(ms) ? null : ms
+  }
+  // YYYY-MM-DD (optional time)
+  const ymd = trimmed.match(/^(\d{4})[/-](\d{2})[/-](\d{2})(?:[T\s].*)?$/)
+  if (ymd) {
+    const ms = Date.parse(trimmed)
+    return Number.isNaN(ms) ? null : ms
+  }
+  return null
+}
+
+function compareRowValues(a, b, direction) {
+  const emptyA = a === null || a === undefined || a === ''
+  const emptyB = b === null || b === undefined || b === ''
+  if (emptyA && emptyB) return 0
+  if (emptyA) return 1
+  if (emptyB) return -1
+
+  let result
+  const dateA = parseSortableDate(a)
+  const dateB = parseSortableDate(b)
+  if (dateA !== null && dateB !== null) {
+    result = dateA - dateB
+  } else {
+    const numA = Number(String(a).trim())
+    const numB = Number(String(b).trim())
+    if (
+      String(a).trim() !== '' &&
+      String(b).trim() !== '' &&
+      Number.isFinite(numA) &&
+      Number.isFinite(numB)
+    ) {
+      result = numA - numB
+    } else {
+      result = String(a).localeCompare(String(b), 'es', {
+        numeric: true,
+        sensitivity: 'base',
+      })
+    }
+  }
+
+  return direction === 'asc' ? result : -result
+}
+
 export function RequerimientosPage() {
   const [defaultRange] = useState(getCurrentMonthRange)
   const [empresaDb, setEmpresaDb] = useState('')
@@ -51,6 +102,7 @@ export function RequerimientosPage() {
 
   const [page, setPage] = useState(1)
   const [perPage, setPerPage] = useState(20)
+  const [sortConfig, setSortConfig] = useState({ key: null, direction: 'desc' })
 
   const [items, setItems] = useState([])
   const [loading, setLoading] = useState(true)
@@ -108,16 +160,32 @@ export function RequerimientosPage() {
   }, [items, empresaDb])
 
   const visibleColumns = useMemo(() => getVisibleColumns(filteredItems), [filteredItems])
-  const totalItems = filteredItems.length
+  const sortedItems = useMemo(() => {
+    if (!sortConfig.key) return filteredItems
+    const { key, direction } = sortConfig
+    return [...filteredItems].sort((a, b) => compareRowValues(a[key], b[key], direction))
+  }, [filteredItems, sortConfig])
+
+  const totalItems = sortedItems.length
   const totalPages = Math.max(1, Math.ceil(totalItems / perPage))
   const safePage = Math.min(page, totalPages)
   const paginatedItems = useMemo(
-    () => filteredItems.slice((safePage - 1) * perPage, safePage * perPage),
-    [filteredItems, safePage, perPage],
+    () => sortedItems.slice((safePage - 1) * perPage, safePage * perPage),
+    [sortedItems, safePage, perPage],
   )
   const rangeFrom = totalItems === 0 ? 0 : (safePage - 1) * perPage + 1
   const rangeTo = Math.min(safePage * perPage, totalItems)
   const selectedRequerimientos = useMemo(() => Object.values(selectedReqMap), [selectedReqMap])
+
+  function handleSort(col) {
+    setPage(1)
+    setSortConfig((prev) => {
+      if (prev.key === col) {
+        return { key: col, direction: prev.direction === 'desc' ? 'asc' : 'desc' }
+      }
+      return { key: col, direction: 'desc' }
+    })
+  }
 
   function updateFilter(setter, value) {
     setLoading(true)
@@ -151,11 +219,12 @@ export function RequerimientosPage() {
         <button
           type="button"
           onClick={() => setModalOpen(true)}
-          className="px-4 py-2.5 rounded-lg bg-brand-red text-white text-sm font-semibold hover:bg-brand-red-dark transition-colors cursor-pointer shrink-0"
+          disabled={selectedRequerimientos.length === 0}
+          className="px-4 py-2.5 rounded-lg bg-brand-red text-white text-sm font-semibold hover:bg-brand-red-dark disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer shrink-0"
         >
           {selectedRequerimientos.length > 0
-            ? `Crear cotización (${selectedRequerimientos.length})`
-            : '+ Nueva cotización'}
+            ? `Generar cotización (${selectedRequerimientos.length})`
+            : 'Generar cotización'}
         </button>
       </div>
 
@@ -280,11 +349,40 @@ export function RequerimientosPage() {
                     <th className="px-4 py-3 w-10">
                       <span className="sr-only">Seleccionar</span>
                     </th>
-                    {visibleColumns.map((col) => (
-                      <th key={col} className="px-4 py-3 font-semibold whitespace-nowrap">
-                        {formatColumnLabel(col)}
-                      </th>
-                    ))}
+                    {visibleColumns.map((col) => {
+                      const isActive = sortConfig.key === col
+                      const arrow = isActive
+                        ? sortConfig.direction === 'desc'
+                          ? '↓'
+                          : '↑'
+                        : '↕'
+                      return (
+                        <th
+                          key={col}
+                          aria-sort={
+                            isActive
+                              ? sortConfig.direction === 'asc'
+                                ? 'ascending'
+                                : 'descending'
+                              : 'none'
+                          }
+                          className="px-4 py-3 font-semibold whitespace-nowrap"
+                        >
+                          <button
+                            type="button"
+                            onClick={() => handleSort(col)}
+                            className={`inline-flex items-center gap-1 uppercase hover:text-neutral-900 transition-colors cursor-pointer ${
+                              isActive ? 'text-brand-red' : ''
+                            }`}
+                          >
+                            <span>{formatColumnLabel(col)}</span>
+                            <span className="text-[10px] leading-none" aria-hidden="true">
+                              {arrow}
+                            </span>
+                          </button>
+                        </th>
+                      )
+                    })}
                     <th className="px-4 py-3 font-semibold whitespace-nowrap text-right">
                       Acciones
                     </th>

@@ -41,7 +41,6 @@ export function CrearCotizacionModal({
   const [fechaLimite, setFechaLimite] = useState(getDefaultDeadline)
   const [observacion, setObservacion] = useState('')
   const [agruparPorDescripcion, setAgruparPorDescripcion] = useState(true)
-  const [allowMultiEmpresa, setAllowMultiEmpresa] = useState(false)
   const [requerimientos, setRequerimientos] = useState(() =>
     initialRequerimientos.length > 0 ? initialRequerimientos : [emptyRequerimiento()],
   )
@@ -98,10 +97,8 @@ export function CrearCotizacionModal({
     }
 
     const empresasClean = new Set(cleanReqs.map((r) => r.empresa_db))
-    if (empresasClean.size > 1 && !allowMultiEmpresa) {
-      setError(
-        'Por regla general, cada cotización debe ser de una sola empresa. Marca la excepción multi-empresa si aplica.',
-      )
+    if (empresasClean.size > 1) {
+      setError('Cada cotización debe corresponder a una sola empresa.')
       return
     }
 
@@ -153,23 +150,14 @@ export function CrearCotizacionModal({
           )}
 
           {hasMultipleEmpresas && (
-            <div className="p-3.5 rounded-lg bg-amber-50 border border-amber-200 text-xs text-amber-900 space-y-2">
+            <div className="p-3.5 rounded-lg bg-brand-red/10 border border-brand-red/30 text-xs text-brand-red space-y-1">
               <p className="font-semibold">
                 Múltiples empresas detectadas ({[...uniqueEmpresas].join(', ')})
               </p>
               <p>
-                Por regla general, cada cotización debe corresponder a una sola empresa para
-                evitar desorden administrativo.
+                Cada cotización debe corresponder a una sola empresa. Deja requerimientos de una
+                única empresa para continuar.
               </p>
-              <label className="flex items-center gap-2 font-medium cursor-pointer pt-1">
-                <input
-                  type="checkbox"
-                  checked={allowMultiEmpresa}
-                  onChange={(e) => setAllowMultiEmpresa(e.target.checked)}
-                  className="rounded border-amber-400 accent-amber-600"
-                />
-                Confirmar caso excepcional multi-empresa (ej. sin presupuesto / urgencia)
-              </label>
             </div>
           )}
 
@@ -318,7 +306,7 @@ export function CrearCotizacionModal({
             </button>
             <button
               type="submit"
-              disabled={submitting || (hasMultipleEmpresas && !allowMultiEmpresa)}
+              disabled={submitting || hasMultipleEmpresas}
               className="px-4 py-2 rounded-lg bg-brand-red text-white text-sm font-semibold hover:bg-brand-red-dark disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed"
             >
               {submitting ? 'Creando...' : 'Crear cotización'}

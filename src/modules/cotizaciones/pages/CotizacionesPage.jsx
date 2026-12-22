@@ -108,13 +108,6 @@ export function CotizacionesPage() {
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={() => setModalOpen(true)}
-          className="px-4 py-2.5 rounded-lg bg-brand-red text-white text-sm font-semibold hover:bg-brand-red-dark transition-colors cursor-pointer shrink-0"
-        >
-          + Nueva cotización
-        </button>
       </div>
 
       {successMsg && (
