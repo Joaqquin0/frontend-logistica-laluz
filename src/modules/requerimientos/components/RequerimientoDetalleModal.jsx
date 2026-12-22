@@ -2,36 +2,12 @@ import { useEffect, useState, useMemo } from 'react'
 import { requerimientosService } from '@/modules/requerimientos/services/requerimientosService'
 import { Skeleton, SkeletonTable } from '@/shared/components/skeleton'
 import { useDelayedLoading } from '@/shared/hooks/useDelayedLoading'
-
-const HIDDEN_COLUMNS = new Set(['empresa_db'])
-
-const COLUMN_LABELS = {
-  cod_articulo: 'Código',
-  des_articulo: 'Artículo',
-  descripcion: 'Descripción',
-  unidad: 'Unidad',
-  cantidad: 'Cantidad',
-  ultimo_precio: 'Últ. precio (c/IGV)',
-  observacion: 'Observación',
-  stock: 'Stock',
-}
-
-function formatCol(key) {
-  const lower = key.toLowerCase()
-  if (COLUMN_LABELS[lower]) return COLUMN_LABELS[lower]
-  const clean = key.replace(/_/g, ' ').toLowerCase()
-  return clean.charAt(0).toUpperCase() + clean.slice(1)
-}
-
-function normalizeDetalle(response) {
-  const root = response?.data ?? response ?? {}
-  const cabecera = root.cabecera ?? root.requerimiento ?? root
-  const items = root.items ?? root.detalle ?? cabecera.items ?? []
-  return {
-    cabecera,
-    items: Array.isArray(items) ? items : [],
-  }
-}
+import {
+  formatItemColumn,
+  getItemColumns,
+  normalizeDetalle,
+} from '@/modules/requerimientos/utils/requerimientoItems'
+import { getCellClass, getWrapColumns, renderCell } from '@/shared/utils/hisTable'
 
 export function RequerimientoDetalleModal({ req, isSelected = false, onToggleSelect, onClose }) {
   const [detalle, setDetalle] = useState(null)
@@ -73,13 +49,11 @@ export function RequerimientoDetalleModal({ req, isSelected = false, onToggleSel
     return () => window.removeEventListener('keydown', handleKeyDown)
   }, [req, onClose])
 
-  const columns = useMemo(() => {
-    const list = detalle?.items ?? []
-    if (list.length === 0) return []
-    return Object.keys(list[0])
-      .filter((col) => !HIDDEN_COLUMNS.has(col.toLowerCase()))
-      .slice(0, 7)
-  }, [detalle])
+  const columns = useMemo(() => getItemColumns(detalle?.items ?? []), [detalle])
+  const wrapColumns = useMemo(
+    () => getWrapColumns(detalle?.items ?? [], columns),
+    [detalle, columns],
+  )
 
   if (!req) return null
 
@@ -188,7 +162,7 @@ export function RequerimientoDetalleModal({ req, isSelected = false, onToggleSel
                         <tr>
                           {columns.map((col) => (
                             <th key={col} className="px-4 py-3 font-semibold whitespace-nowrap">
-                              {formatCol(col)}
+                              {formatItemColumn(col)}
                             </th>
                           ))}
                         </tr>
@@ -197,12 +171,11 @@ export function RequerimientoDetalleModal({ req, isSelected = false, onToggleSel
                         {items.map((item, idx) => (
                           <tr key={item.cod_articulo ?? item.id ?? idx} className="hover:bg-neutral-50">
                             {columns.map((col) => (
-                              <td key={col} className="px-4 py-2.5 text-neutral-700 whitespace-nowrap">
-                                {item[col] === null || item[col] === undefined || item[col] === ''
-                                  ? '—'
-                                  : typeof item[col] === 'object'
-                                    ? JSON.stringify(item[col])
-                                    : String(item[col])}
+                              <td
+                                key={col}
+                                className={`px-3 py-2.5 text-neutral-700 ${getCellClass(wrapColumns.has(col))}`}
+                              >
+                                {renderCell(col, item[col], wrapColumns.has(col))}
                               </td>
                             ))}
                           </tr>
