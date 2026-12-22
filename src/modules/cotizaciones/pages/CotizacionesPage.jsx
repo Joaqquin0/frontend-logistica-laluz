@@ -7,9 +7,11 @@ import { SkeletonTable } from '@/shared/components/skeleton'
 import { useDelayedLoading } from '@/shared/hooks/useDelayedLoading'
 import {
   extractList,
-  formatCellValue,
   formatColumnLabel,
+  getCellClass,
   getVisibleColumns,
+  getWrapColumns,
+  renderCell,
 } from '@/shared/utils/hisTable'
 
 const ESTADOS_COT = [
@@ -86,6 +88,7 @@ export function CotizacionesPage() {
   }, [fetchList, reloadKey])
 
   const visibleColumns = useMemo(() => getVisibleColumns(items), [items])
+  const wrapColumns = useMemo(() => getWrapColumns(items, visibleColumns), [items, visibleColumns])
   const totalItems = serverPagination?.total ?? items.length
   const totalPages = Math.max(1, serverPagination?.lastPage ?? 1)
   const safePage = Math.min(page, totalPages)
@@ -209,8 +212,11 @@ export function CotizacionesPage() {
                   {items.map((row, idx) => (
                     <tr key={row.id ?? idx} className="hover:bg-neutral-50">
                       {visibleColumns.map((col) => (
-                        <td key={col} className="px-4 py-3 text-neutral-700 whitespace-nowrap">
-                          {formatCellValue(col, row[col])}
+                        <td
+                          key={col}
+                          className={`px-3 py-2.5 text-neutral-700 ${getCellClass(wrapColumns.has(col))}`}
+                        >
+                          {renderCell(col, row[col], wrapColumns.has(col))}
                         </td>
                       ))}
                       <td className="px-4 py-3 whitespace-nowrap text-right">

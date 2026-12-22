@@ -101,6 +101,91 @@ export function formatCellValue(col, value) {
   return String(value)
 }
 
+// Columnas que siempre caben en una línea: nunca se parten.
+const COMPACT_COLUMNS = new Set([
+  'num_requeri',
+  'nro_requerimiento',
+  'ano_periodo',
+  'cod_periodo',
+  'fecha',
+  'fec_requeri',
+  'fecha_requerimiento',
+  'fec_emision',
+  'fecha_limite',
+  'ind_estado',
+  'estado',
+  'estado_nombre',
+  'items_count',
+  'total_items',
+  'cantidad',
+  'cod_articulo',
+  'unidad',
+  'ultimo_precio',
+  'stock',
+  'moneda',
+  'ruc',
+  'telefono',
+  'celular',
+  'id',
+])
+
+// Columnas de texto libre: siempre pueden partirse en varias líneas.
+const TEXT_COLUMNS = new Set([
+  'razon_social',
+  'observacion',
+  'descripcion',
+  'des_articulo',
+  'solicitante',
+  'titulo',
+  'area',
+  'nom_area',
+  'contacto',
+  'correo',
+])
+
+const LONG_TEXT_THRESHOLD = 28
+
+/**
+ * Columnas cuyo contenido debe partirse en varias líneas para que la tabla
+ * se ajuste al ancho disponible en vez de obligar a desplazarse a la derecha.
+ */
+export function getWrapColumns(rows, columns) {
+  const wrap = new Set()
+  for (const col of columns) {
+    const lower = col.toLowerCase()
+    if (COMPACT_COLUMNS.has(lower)) continue
+    if (TEXT_COLUMNS.has(lower)) {
+      wrap.add(col)
+      continue
+    }
+    const hasLongValue = rows.some((row) => {
+      const value = row?.[col]
+      return typeof value === 'string' && value.trim().length > LONG_TEXT_THRESHOLD
+    })
+    if (hasLongValue) wrap.add(col)
+  }
+  return wrap
+}
+
+/** Clases de la celda según si su columna se parte o va en una sola línea. */
+export function getCellClass(wrap) {
+  return wrap ? 'min-w-40 max-w-72 whitespace-normal break-words' : 'whitespace-nowrap'
+}
+
+/**
+ * Contenido de la celda. En columnas que se parten muestra como máximo 2 líneas
+ * y deja el texto completo en el tooltip.
+ */
+export function renderCell(col, value, wrap, formatter = formatCellValue) {
+  const content = formatter(col, value)
+  if (!wrap || typeof content !== 'string') return content
+  return (
+    <span className="line-clamp-2" title={content}>
+      {content}
+    </span>
+  )
+}
+
 export function extractList(response) {
   if (Array.isArray(response)) return response
   if (Array.isArray(response?.data)) return response.data
