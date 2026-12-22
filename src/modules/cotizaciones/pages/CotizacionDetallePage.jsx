@@ -3,6 +3,8 @@ import { Link, useParams } from 'react-router-dom'
 import { cotizacionesService } from '@/modules/cotizaciones/services/cotizacionesService'
 import { EditarCotizacionModal } from '@/modules/cotizaciones/components/EditarCotizacionModal'
 import { AgregarRequerimientoModal } from '@/modules/cotizaciones/components/AgregarRequerimientoModal'
+import { AgregarProveedorModal } from '@/modules/cotizaciones/components/AgregarProveedorModal'
+import { EditarItemModal } from '@/modules/cotizaciones/components/EditarItemModal'
 import { Skeleton, SkeletonTable } from '@/shared/components/skeleton'
 import { useDelayedLoading } from '@/shared/hooks/useDelayedLoading'
 
@@ -82,6 +84,9 @@ export function CotizacionDetallePage() {
   const [showAnularModal, setShowAnularModal] = useState(false)
   const [showEditarModal, setShowEditarModal] = useState(false)
   const [showAgregarReqModal, setShowAgregarReqModal] = useState(false)
+  const [showAgregarProvModal, setShowAgregarProvModal] = useState(false)
+  const [selectedItem, setSelectedItem] = useState(null)
+  const [selectedProveedor, setSelectedProveedor] = useState(null)
   const [reloadKey, setReloadKey] = useState(0)
 
   const showSkeleton = useDelayedLoading(loading, { delayMs: 100, minDurationMs: 300 }) && !error
@@ -173,7 +178,14 @@ export function CotizacionDetallePage() {
       return Array.isArray(list) ? list[0] : null
     })
     .find(Boolean)
-  const baseEmpresa = firstOrigen?.empresa_db ?? ''
+  const baseEmpresa = String(
+    firstOrigen?.empresa_db ??
+      firstOrigen?.EMPRESA_DB ??
+      cotizacion.empresa_db ??
+      cotizacion.EMPRESA_DB ??
+      items[0]?.empresa_db ??
+      '',
+  ).trim()
   const existingReqNums = items.flatMap((item) => {
     const list = item.origenes ?? item.origen ?? item.requerimientos
     if (!Array.isArray(list)) return []
@@ -375,6 +387,16 @@ export function CotizacionDetallePage() {
                 + Agregar requerimiento
               </button>
             )}
+
+            {activeTab === 'proveedores' && canEdit && (
+              <button
+                type="button"
+                onClick={() => setShowAgregarProvModal(true)}
+                className="px-3.5 py-2 rounded-lg bg-brand-red text-white text-xs font-semibold hover:bg-brand-red-dark transition-colors cursor-pointer"
+              >
+                + Agregar proveedor
+              </button>
+            )}
           </div>
 
           <div className="bg-white rounded-xl border border-neutral-200 shadow-xs overflow-hidden">
@@ -398,7 +420,12 @@ export function CotizacionDetallePage() {
                     </thead>
                     <tbody className="divide-y divide-neutral-100">
                       {items.map((item, idx) => (
-                        <tr key={item.id ?? idx} className="hover:bg-neutral-50 align-top">
+                        <tr
+                          key={item.id ?? idx}
+                          onClick={() => setSelectedItem(item)}
+                          className="hover:bg-brand-red/8 align-top cursor-pointer transition-colors"
+                          title="Clic para ver detalle del ítem"
+                        >
                           <td className="px-4 py-3 text-neutral-500 whitespace-nowrap">
                             {item.orden ?? idx + 1}
                           </td>
@@ -429,54 +456,73 @@ export function CotizacionDetallePage() {
                   Aún no hay proveedores agregados a esta cotización.
                 </div>
               ) : (
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left text-sm">
-                    <thead className="bg-neutral-50 border-b border-neutral-200 text-xs uppercase text-brand-gray">
-                      <tr>
-                        <th className="px-4 py-3 font-semibold">Razón social</th>
-                        <th className="px-4 py-3 font-semibold">RUC</th>
-                        <th className="px-4 py-3 font-semibold">Celular</th>
-                        <th className="px-4 py-3 font-semibold">Forma de pago</th>
-                        <th className="px-4 py-3 font-semibold">Entrega</th>
-                        <th className="px-4 py-3 font-semibold">Acciones</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-neutral-100">
-                      {proveedores.map((prov, idx) => (
-                        <tr key={prov.id ?? idx} className="hover:bg-neutral-50">
-                          <td className="px-4 py-3 font-medium text-neutral-900">
-                            {prov.razon_social ?? '—'}
-                          </td>
-                          <td className="px-4 py-3 text-neutral-700 whitespace-nowrap">
-                            {prov.ruc ?? '—'}
-                          </td>
-                          <td className="px-4 py-3 text-neutral-700 whitespace-nowrap">
-                            {prov.celular ?? prov.telefono ?? '—'}
-                          </td>
-                          <td className="px-4 py-3 text-neutral-700 whitespace-nowrap">
-                            {prov.forma_pago ?? '—'}
-                          </td>
-                          <td className="px-4 py-3 text-neutral-700 whitespace-nowrap">
-                            {prov.tiempo_entrega ?? '—'}
-                          </td>
-                          <td className="px-4 py-3 whitespace-nowrap">
-                            {prov.whatsapp_url ? (
-                              <a
-                                href={prov.whatsapp_url}
-                                target="_blank"
-                                rel="noreferrer"
-                                className="inline-flex items-center px-2.5 py-1 rounded-md text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 transition-colors"
-                              >
-                                WhatsApp
-                              </a>
-                            ) : (
-                              <span className="text-xs text-brand-gray">—</span>
-                            )}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                <div className="p-5 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                  {proveedores.map((prov, idx) => (
+                    <div
+                      key={prov.id ?? idx}
+                      className="rounded-xl border border-neutral-200 bg-white p-4 flex flex-col justify-between gap-4 hover:border-brand-red/40 transition-colors"
+                    >
+                      <div className="space-y-3">
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <h3 className="text-sm font-bold text-neutral-900 truncate" title={prov.razon_social}>
+                              {prov.razon_social ?? '—'}
+                            </h3>
+                            <p className="text-xs text-brand-gray">
+                              RUC: {prov.ruc ?? '—'}
+                            </p>
+                          </div>
+                          {prov.solicitud_enviada_at && (
+                            <span className="shrink-0 px-2 py-0.5 rounded-full text-[11px] font-medium bg-emerald-50 text-emerald-700 border border-emerald-200">
+                              Enviado
+                            </span>
+                          )}
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-2 text-xs pt-2 border-t border-neutral-100">
+                          <div>
+                            <p className="text-brand-gray">Celular</p>
+                            <p className="font-medium text-neutral-800 truncate">
+                              {prov.celular ?? prov.telefono ?? '—'}
+                            </p>
+                          </div>
+                          <div>
+                            <p className="text-brand-gray">Entrega</p>
+                            <p className="font-medium text-neutral-800 truncate">
+                              {prov.tiempo_entrega ?? '—'}
+                            </p>
+                          </div>
+                          <div className="col-span-2">
+                            <p className="text-brand-gray">Forma de pago</p>
+                            <p className="font-medium text-neutral-800 truncate">
+                              {prov.forma_pago ?? '—'}
+                            </p>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center justify-between gap-2 pt-3 border-t border-neutral-100">
+                        <button
+                          type="button"
+                          onClick={() => setSelectedProveedor(prov)}
+                          className="px-3 py-1.5 rounded-lg text-xs font-medium bg-neutral-100 text-neutral-700 hover:bg-brand-red hover:text-white transition-colors cursor-pointer"
+                        >
+                          Más información
+                        </button>
+
+                        {prov.whatsapp_url && (
+                          <a
+                            href={prov.whatsapp_url}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="inline-flex items-center px-3 py-1.5 rounded-lg text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 transition-colors"
+                          >
+                            WhatsApp
+                          </a>
+                        )}
+                      </div>
+                    </div>
+                  ))}
                 </div>
               )
             )}
@@ -567,6 +613,100 @@ export function CotizacionDetallePage() {
               ? 'Se agregó 1 requerimiento a la cotización.'
               : `Se agregaron ${count} requerimientos a la cotización.`,
           )
+          setLoading(true)
+          setReloadKey((k) => k + 1)
+        }}
+      />
+      <AgregarProveedorModal
+        key={`${showAgregarProvModal}-${baseEmpresa}`}
+        isOpen={showAgregarProvModal}
+        onClose={() => setShowAgregarProvModal(false)}
+        cotizacionId={id}
+        baseEmpresa={baseEmpresa || 'BDV0004'}
+        onAdded={() => {
+          setSuccessMsg('Proveedor agregado correctamente a la cotización.')
+          setLoading(true)
+          setReloadKey((k) => k + 1)
+        }}
+      />
+      {selectedProveedor && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+          <div className="w-full max-w-lg max-h-[85vh] flex flex-col bg-white rounded-2xl shadow-lg border border-neutral-200 overflow-hidden">
+            <div className="px-6 py-4 border-b border-neutral-200 flex items-center justify-between shrink-0">
+              <div className="min-w-0">
+                <h2 className="text-lg font-bold text-neutral-900 truncate">
+                  {selectedProveedor.razon_social ?? 'Proveedor'}
+                </h2>
+                <p className="text-xs text-brand-gray">
+                  RUC: {selectedProveedor.ruc ?? '—'}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSelectedProveedor(null)}
+                className="text-neutral-400 hover:text-neutral-700 text-xl leading-none px-2 cursor-pointer"
+                aria-label="Cerrar"
+              >
+                ×
+              </button>
+            </div>
+
+            <div className="p-6 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
+              {Object.entries(selectedProveedor)
+                .filter(([key]) => key !== 'whatsapp_url')
+                .map(([key, value]) => (
+                  <div key={key} className="space-y-0.5">
+                    <p className="text-[11px] font-semibold uppercase text-brand-gray">
+                      {key.replace(/_/g, ' ')}
+                    </p>
+                    <p className="text-neutral-800 break-words">
+                      {value === null || value === undefined || value === ''
+                        ? '—'
+                        : typeof value === 'object'
+                          ? JSON.stringify(value)
+                          : String(value)}
+                    </p>
+                  </div>
+                ))}
+            </div>
+
+            <div className="px-6 py-3 border-t border-neutral-200 bg-neutral-50 flex items-center justify-between shrink-0">
+              {selectedProveedor.whatsapp_url ? (
+                <a
+                  href={selectedProveedor.whatsapp_url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center px-3.5 py-2 rounded-lg text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 transition-colors"
+                >
+                  Abrir WhatsApp
+                </a>
+              ) : (
+                <span />
+              )}
+              <button
+                type="button"
+                onClick={() => setSelectedProveedor(null)}
+                className="px-4 py-2 rounded-lg border border-neutral-300 bg-white text-sm font-medium text-neutral-700 hover:bg-neutral-100 cursor-pointer"
+              >
+                Cerrar
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+      <EditarItemModal
+        key={selectedItem?.id ?? 'closed'}
+        item={selectedItem}
+        cotizacionId={id}
+        canEdit={canEdit}
+        onClose={() => setSelectedItem(null)}
+        onUpdated={() => {
+          setSuccessMsg('Ítem actualizado correctamente.')
+          setLoading(true)
+          setReloadKey((k) => k + 1)
+        }}
+        onDeleted={() => {
+          setSuccessMsg('Ítem eliminado correctamente.')
           setLoading(true)
           setReloadKey((k) => k + 1)
         }}

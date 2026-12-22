@@ -129,8 +129,14 @@ export function AgregarRequerimientoModal({
     return Boolean(num) && existingNumSet.has(num)
   }
 
+  function isDifferentEmpresa(row) {
+    if (!baseEmpresa) return false
+    const rowEmpresa = String(row.empresa_db ?? row.EMPRESA_DB ?? '').trim().toUpperCase()
+    return Boolean(rowEmpresa) && rowEmpresa !== String(baseEmpresa).trim().toUpperCase()
+  }
+
   function toggleRow(row) {
-    if (isAlreadyAdded(row)) return
+    if (isAlreadyAdded(row) || isDifferentEmpresa(row)) return
     const key = getReqKey(row)
     setSelectedMap((prev) => {
       if (prev[key]) {
@@ -278,13 +284,15 @@ export function AgregarRequerimientoModal({
                     {rows.map((row, idx) => {
                       const key = getReqKey(row)
                       const alreadyAdded = isAlreadyAdded(row)
+                      const differentEmpresa = isDifferentEmpresa(row)
+                      const disabledRow = alreadyAdded || differentEmpresa
                       const checked = alreadyAdded || Boolean(selectedMap[key])
                       return (
                         <tr
                           key={key || idx}
                           onClick={() => toggleRow(row)}
                           className={
-                            alreadyAdded
+                            disabledRow
                               ? 'bg-neutral-50 text-neutral-400 cursor-not-allowed'
                               : `hover:bg-neutral-50 cursor-pointer ${checked ? 'bg-brand-red/5' : ''}`
                           }
@@ -293,17 +301,22 @@ export function AgregarRequerimientoModal({
                             <input
                               type="checkbox"
                               checked={checked}
-                              disabled={alreadyAdded}
+                              disabled={disabledRow}
                               onChange={() => {}}
                               className="rounded border-neutral-300 accent-brand-red pointer-events-none disabled:opacity-60"
                               aria-label="Seleccionar requerimiento"
                             />
                           </td>
-                          <td className={`px-4 py-2.5 font-medium ${alreadyAdded ? 'text-neutral-500' : 'text-neutral-900'}`}>
+                          <td className={`px-4 py-2.5 font-medium ${disabledRow ? 'text-neutral-500' : 'text-neutral-900'}`}>
                             {row.num_requeri ?? row.NUM_REQUERI ?? '—'}
                             {alreadyAdded && (
                               <span className="ml-2 text-[11px] font-medium px-1.5 py-0.5 rounded bg-neutral-200 text-neutral-600">
                                 Agregado
+                              </span>
+                            )}
+                            {!alreadyAdded && differentEmpresa && (
+                              <span className="ml-2 text-[11px] font-medium px-1.5 py-0.5 rounded bg-amber-100 text-amber-800">
+                                Otra empresa
                               </span>
                             )}
                           </td>

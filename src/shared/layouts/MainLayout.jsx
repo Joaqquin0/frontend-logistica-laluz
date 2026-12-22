@@ -7,7 +7,6 @@ const navItems = [
   { to: '/requerimientos', label: 'Requerimientos' },
   { to: '/cotizaciones', label: 'Cotizaciones' },
   { to: '/consolidado', label: 'Consolidado' },
-  { to: '/proveedores', label: 'Proveedores' },
   { to: '/movimientos', label: 'Movimientos' },
 ]
 

@@ -69,6 +69,15 @@ class CotizacionesService extends BaseService {
     }
   }
 
+  async buscarProveedoresHis(params = {}) {
+    try {
+      const { data } = await httpClient.get('/admin/logistica/proveedores', { params })
+      return data
+    } catch (error) {
+      throw this.handleError(error)
+    }
+  }
+
   async actualizarProveedor(id, provId, payload) {
     try {
       const { data } = await httpClient.put(
