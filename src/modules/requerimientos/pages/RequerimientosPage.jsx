@@ -159,7 +159,18 @@ export function RequerimientosPage() {
     return items.filter((row) => (row.empresa_db ?? row.EMPRESA_DB ?? '') === empresaDb)
   }, [items, empresaDb])
 
-  const visibleColumns = useMemo(() => getVisibleColumns(filteredItems), [filteredItems])
+  const visibleColumns = useMemo(() => {
+    const cols = getVisibleColumns(filteredItems)
+    const reqIdx = cols.findIndex((c) => {
+      const lower = c.toLowerCase()
+      return lower === 'num_requeri' || lower === 'nro_requerimiento'
+    })
+    if (reqIdx > 0) {
+      const [reqCol] = cols.splice(reqIdx, 1)
+      cols.unshift(reqCol)
+    }
+    return cols
+  }, [filteredItems])
   const sortedItems = useMemo(() => {
     if (!sortConfig.key) return filteredItems
     const { key, direction } = sortConfig
@@ -176,6 +187,7 @@ export function RequerimientosPage() {
   const rangeFrom = totalItems === 0 ? 0 : (safePage - 1) * perPage + 1
   const rangeTo = Math.min(safePage * perPage, totalItems)
   const selectedRequerimientos = useMemo(() => Object.values(selectedReqMap), [selectedReqMap])
+  const activeReqKey = detalleReq ? getReqKey(detalleReq) : null
 
   function handleSort(col) {
     setPage(1)
@@ -346,7 +358,7 @@ export function RequerimientosPage() {
               <table className="w-full text-left text-sm">
                 <thead className="bg-neutral-50 border-b border-neutral-200 text-xs uppercase text-brand-gray">
                   <tr>
-                    <th className="px-4 py-3 w-10">
+                    <th className="w-11 p-0">
                       <span className="sr-only">Seleccionar</span>
                     </th>
                     {visibleColumns.map((col) => {
@@ -383,43 +395,60 @@ export function RequerimientosPage() {
                         </th>
                       )
                     })}
-                    <th className="px-4 py-3 font-semibold whitespace-nowrap text-right">
-                      Acciones
-                    </th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-neutral-100">
                   {paginatedItems.map((row, idx) => {
                     const reqKey = getReqKey(row)
                     const isChecked = Boolean(selectedReqMap[reqKey])
+                    const isActiveRow = activeReqKey === reqKey
+                    const rowClass = isActiveRow
+                      ? 'bg-neutral-100 shadow-[inset_3px_0_0_#525252] hover:bg-neutral-100'
+                      : isChecked
+                        ? 'bg-brand-red/5 shadow-[inset_3px_0_0_#B11A1A] hover:bg-brand-red/10'
+                        : 'hover:bg-neutral-50'
                     return (
-                      <tr
-                        key={`${reqKey}-${idx}`}
-                        className={`hover:bg-neutral-50 ${isChecked ? 'bg-brand-red/5' : ''}`}
-                      >
-                        <td className="px-4 py-3">
-                          <input
-                            type="checkbox"
-                            checked={isChecked}
-                            onChange={() => toggleRowSelection(row)}
-                            className="rounded border-neutral-300 accent-brand-red cursor-pointer"
-                            aria-label="Seleccionar requerimiento"
-                          />
+                      <tr key={`${reqKey}-${idx}`} className={`transition-colors ${rowClass}`}>
+                        <td className="p-0 w-11">
+                          <label className="flex items-center justify-center w-11 h-11 min-w-[40px] cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={isChecked}
+                              onChange={() => toggleRowSelection(row)}
+                              className="w-4 h-4 rounded border-neutral-300 accent-brand-red cursor-pointer"
+                              aria-label="Seleccionar requerimiento"
+                            />
+                          </label>
                         </td>
-                        {visibleColumns.map((col) => (
-                          <td key={col} className="px-4 py-3 text-neutral-700 whitespace-nowrap">
-                            {formatCellValue(col, row[col])}
-                          </td>
-                        ))}
-                        <td className="px-4 py-3 whitespace-nowrap text-right">
-                          <button
-                            type="button"
-                            onClick={() => setDetalleReq(toCotizacionReq(row))}
-                            className="inline-flex items-center px-2.5 py-1 rounded-md text-xs font-medium bg-neutral-100 text-neutral-700 hover:bg-brand-red hover:text-white transition-colors cursor-pointer"
-                          >
-                            Ver ítems
-                          </button>
-                        </td>
+                        {visibleColumns.map((col) => {
+                          const colLower = col.toLowerCase()
+                          const isReqNumCol =
+                            colLower === 'num_requeri' || colLower === 'nro_requerimiento'
+                          return (
+                            <td key={col} className="px-4 py-3 text-neutral-700 whitespace-nowrap">
+                              {isReqNumCol ? (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setDetalleReq({
+                                      ...toCotizacionReq(row),
+                                      razon_social: row.razon_social ?? row.RAZON_SOCIAL ?? '',
+                                      sede: row.sede ?? row.SEDE ?? '',
+                                    })
+                                  }
+                                  className="inline-flex items-center gap-1 font-semibold text-brand-red hover:underline cursor-pointer"
+                                >
+                                  <span>{row[col] ?? '—'}</span>
+                                  <span aria-hidden="true" className="text-base leading-none">
+                                    ›
+                                  </span>
+                                </button>
+                              ) : (
+                                formatCellValue(col, row[col])
+                              )}
+                            </td>
+                          )
+                        })}
                       </tr>
                     )
                   })}
@@ -468,6 +497,10 @@ export function RequerimientosPage() {
             : 'closed'
         }
         req={detalleReq}
+        isSelected={activeReqKey ? Boolean(selectedReqMap[activeReqKey]) : false}
+        onToggleSelect={() => {
+          if (detalleReq) toggleRowSelection(detalleReq)
+        }}
         onClose={() => setDetalleReq(null)}
       />
     </section>

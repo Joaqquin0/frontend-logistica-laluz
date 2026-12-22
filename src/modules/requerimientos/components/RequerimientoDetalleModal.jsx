@@ -33,7 +33,7 @@ function normalizeDetalle(response) {
   }
 }
 
-export function RequerimientoDetalleModal({ req, onClose }) {
+export function RequerimientoDetalleModal({ req, isSelected = false, onToggleSelect, onClose }) {
   const [detalle, setDetalle] = useState(null)
   const [loading, setLoading] = useState(Boolean(req))
   const [error, setError] = useState('')
@@ -64,6 +64,15 @@ export function RequerimientoDetalleModal({ req, onClose }) {
     }
   }, [req])
 
+  useEffect(() => {
+    if (!req) return
+    function handleKeyDown(event) {
+      if (event.key === 'Escape') onClose?.()
+    }
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [req, onClose])
+
   const columns = useMemo(() => {
     const list = detalle?.items ?? []
     if (list.length === 0) return []
@@ -76,30 +85,42 @@ export function RequerimientoDetalleModal({ req, onClose }) {
 
   const cabecera = detalle?.cabecera ?? {}
   const items = detalle?.items ?? []
+  const razonSocial = cabecera.razon_social ?? req.razon_social ?? req.empresa_db
+  const sede = cabecera.sede ?? req.sede ?? ''
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-      <div className="w-full max-w-4xl max-h-[90vh] flex flex-col bg-white rounded-2xl shadow-lg border border-neutral-200 overflow-hidden">
-        <div className="px-6 py-4 border-b border-neutral-200 flex items-center justify-between shrink-0">
-          <div>
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+      onClick={onClose}
+      role="dialog"
+      aria-modal="true"
+      aria-label={`Detalle requerimiento ${req.num_requeri}`}
+    >
+      <div
+        className="w-full max-w-4xl max-h-[90vh] flex flex-col bg-white rounded-2xl shadow-lg border border-neutral-200 overflow-hidden animate-fade-in"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="px-6 py-4 border-b border-neutral-200 flex items-start justify-between gap-4 shrink-0">
+          <div className="space-y-0.5 min-w-0">
             <h2 className="text-lg font-bold text-neutral-900">
               Requerimiento N° {req.num_requeri}
             </h2>
-            <p className="text-xs text-brand-gray">
-              {cabecera.razon_social ?? req.empresa_db} · {req.ano_periodo}-{req.cod_periodo}
+            <p className="text-xs text-brand-gray truncate">
+              {razonSocial}
+              {sede ? ` · ${sede}` : ''} · {req.ano_periodo}-{req.cod_periodo}
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="text-neutral-400 hover:text-neutral-700 text-xl leading-none px-2 cursor-pointer"
+            className="text-neutral-400 hover:text-neutral-700 text-2xl leading-none px-1.5 cursor-pointer shrink-0"
             aria-label="Cerrar"
           >
             ×
           </button>
         </div>
 
-        <div className="p-6 space-y-5 overflow-y-auto">
+        <div className="p-6 space-y-5 overflow-y-auto flex-1">
           {error && (
             <div className="p-3 rounded-lg bg-brand-red/10 border border-brand-red/30 text-sm text-brand-red">
               {error}
@@ -133,16 +154,14 @@ export function RequerimientoDetalleModal({ req, onClose }) {
             </div>
           ) : detalle ? (
             <div className="space-y-5 animate-fade-in">
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 bg-neutral-50 border border-neutral-200 rounded-xl p-4 text-sm">
+              <div className="grid grid-cols-2 gap-4 bg-neutral-50 border border-neutral-200 rounded-xl p-4 text-sm">
                 <div>
-                  <p className="text-xs text-brand-gray uppercase">Razón social</p>
-                  <p className="font-medium text-neutral-900">
-                    {cabecera.razon_social ?? '—'}
-                  </p>
+                  <p className="text-xs text-brand-gray uppercase">Empresa</p>
+                  <p className="font-medium text-neutral-900">{razonSocial || '—'}</p>
                 </div>
                 <div>
                   <p className="text-xs text-brand-gray uppercase">Sede</p>
-                  <p className="font-medium text-neutral-900">{cabecera.sede ?? '—'}</p>
+                  <p className="font-medium text-neutral-900">{sede || '—'}</p>
                 </div>
                 <div>
                   <p className="text-xs text-brand-gray uppercase">Año / Periodo</p>
@@ -197,7 +216,22 @@ export function RequerimientoDetalleModal({ req, onClose }) {
           ) : null}
         </div>
 
-        <div className="px-6 py-3 border-t border-neutral-200 bg-neutral-50 flex justify-end shrink-0">
+        <div className="px-6 py-3 border-t border-neutral-200 bg-neutral-50 flex items-center justify-between gap-3 shrink-0">
+          {onToggleSelect ? (
+            <button
+              type="button"
+              onClick={onToggleSelect}
+              className={`px-4 py-2 rounded-lg text-sm font-semibold transition-colors cursor-pointer ${
+                isSelected
+                  ? 'border border-brand-red/40 bg-brand-red/10 text-brand-red hover:bg-brand-red/20'
+                  : 'bg-brand-red text-white hover:bg-brand-red-dark'
+              }`}
+            >
+              {isSelected ? 'Quitar de la selección' : 'Seleccionar este requerimiento'}
+            </button>
+          ) : (
+            <span />
+          )}
           <button
             type="button"
             onClick={onClose}
