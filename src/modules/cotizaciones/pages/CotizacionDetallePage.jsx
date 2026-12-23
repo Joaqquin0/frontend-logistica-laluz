@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback } from 'react'
+import { useEffect, useState, useRef } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { cotizacionesService } from '@/modules/cotizaciones/services/cotizacionesService'
 import { EditarCotizacionModal } from '@/modules/cotizaciones/components/EditarCotizacionModal'
@@ -11,24 +11,37 @@ import { EditarItemModal } from '@/modules/cotizaciones/components/EditarItemMod
 import { Skeleton, SkeletonTable } from '@/shared/components/skeleton'
 import { useDelayedLoading } from '@/shared/hooks/useDelayedLoading'
 
-const ESTADO_BADGES = {
-  borrador: { label: 'Borrador', className: 'bg-neutral-100 text-neutral-700 border-neutral-200' },
-  en_cotizacion: { label: 'En cotización', className: 'bg-amber-50 text-amber-700 border-amber-200' },
-  adjudicada: { label: 'Adjudicada', className: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
-  anulada: { label: 'Anulada', className: 'bg-brand-red/10 text-brand-red border-brand-red/30' },
+const ESTADO_STEPS = [
+  { id: 'borrador', label: 'Borrador' },
+  { id: 'en_cotizacion', label: 'En cotización' },
+  { id: 'adjudicada', label: 'Adjudicada' },
+]
+
+const NEXT_STEP = {
+  borrador: { estado: 'en_cotizacion', label: 'Pasar a En cotización →', requiresConfirm: false },
+  en_cotizacion: { estado: 'adjudicada', label: 'Pasar a Adjudicada →', requiresConfirm: true },
 }
 
-const VALID_TRANSITIONS = {
-  borrador: ['en_cotizacion', 'anulada'],
-  en_cotizacion: ['adjudicada', 'anulada'],
-  adjudicada: ['en_cotizacion'],
-  anulada: [],
+const ESTADO_LABELS = {
+  borrador: 'Borrador',
+  en_cotizacion: 'En cotización',
+  adjudicada: 'Adjudicada',
+  anulada: 'Anulada',
 }
 
-const TRANSITION_LABELS = {
-  en_cotizacion: 'Pasar a en cotización',
-  adjudicada: 'Marcar adjudicada',
-  anulada: 'Anular',
+function getAdvanceRequirement(estado, items, proveedores) {
+  if (estado === 'borrador') {
+    const missing = []
+    if (items.length === 0) missing.push('ítems')
+    if (proveedores.length === 0) missing.push('proveedores')
+    return missing.length > 0 ? `Faltan ${missing.join(' y ')}` : ''
+  }
+  if (estado === 'en_cotizacion') {
+    if (items.length === 0) return 'Faltan ítems'
+    if (proveedores.length === 0) return 'Faltan proveedores'
+    return ''
+  }
+  return ''
 }
 
 const TABS = [
@@ -85,7 +98,9 @@ export function CotizacionDetallePage() {
   const [downloading, setDownloading] = useState(false)
   const [downloadingProvId, setDownloadingProvId] = useState(null)
   const [changingEstado, setChangingEstado] = useState(false)
-  const [showAnularModal, setShowAnularModal] = useState(false)
+  const [confirmEstado, setConfirmEstado] = useState(null)
+  const [menuOpen, setMenuOpen] = useState(false)
+  const menuRef = useRef(null)
   const [showEditarModal, setShowEditarModal] = useState(false)
   const [showAgregarReqModal, setShowAgregarReqModal] = useState(false)
   const [showAgregarProvModal, setShowAgregarProvModal] = useState(false)
@@ -121,11 +136,16 @@ export function CotizacionDetallePage() {
     }
   }, [id, reloadKey])
 
-  const handleReload = useCallback(() => {
-    setLoading(true)
-    setError('')
-    setReloadKey((k) => k + 1)
-  }, [])
+  useEffect(() => {
+    if (!menuOpen) return
+    function handleOutsideClick(event) {
+      if (menuRef.current && !menuRef.current.contains(event.target)) {
+        setMenuOpen(false)
+      }
+    }
+    document.addEventListener('mousedown', handleOutsideClick)
+    return () => document.removeEventListener('mousedown', handleOutsideClick)
+  }, [menuOpen])
 
   async function handleDownloadCuadro() {
     setDownloading(true)
@@ -169,9 +189,10 @@ export function CotizacionDetallePage() {
     }
   }
 
-  async function handleCambiarEstado(nextEstado, confirmed = false) {
-    if (nextEstado === 'anulada' && !confirmed) {
-      setShowAnularModal(true)
+  async function handleCambiarEstado(nextStep, confirmed = false) {
+    if (!nextStep) return
+    if (nextStep.requiresConfirm && !confirmed) {
+      setConfirmEstado(nextStep)
       return
     }
 
@@ -180,13 +201,13 @@ export function CotizacionDetallePage() {
     setSuccessMsg('')
 
     try {
-      await cotizacionesService.cambiarEstado(id, nextEstado)
-      setShowAnularModal(false)
-      setSuccessMsg(`Estado actualizado a "${ESTADO_BADGES[nextEstado]?.label ?? nextEstado}".`)
+      await cotizacionesService.cambiarEstado(id, nextStep.estado)
+      setConfirmEstado(null)
+      setSuccessMsg(`Estado actualizado a "${ESTADO_LABELS[nextStep.estado] ?? nextStep.estado}".`)
       setLoading(true)
       setReloadKey((k) => k + 1)
     } catch (err) {
-      setShowAnularModal(false)
+      setConfirmEstado(null)
       setError(err.message || 'No se pudo cambiar el estado de la cotización.')
     } finally {
       setChangingEstado(false)
@@ -197,8 +218,11 @@ export function CotizacionDetallePage() {
   const items = detalle?.items ?? []
   const proveedores = detalle?.proveedores ?? []
   const cuadro = detalle?.cuadro ?? null
-  const estadoBadge = ESTADO_BADGES[cotizacion.estado] ?? null
-  const nextEstados = VALID_TRANSITIONS[cotizacion.estado] ?? []
+  const currentStepIndex = ESTADO_STEPS.findIndex((s) => s.id === cotizacion.estado)
+  const nextStep = NEXT_STEP[cotizacion.estado] ?? null
+  const advanceMissing = nextStep
+    ? getAdvanceRequirement(cotizacion.estado, items, proveedores)
+    : ''
 
   const canEdit = cotizacion.estado === 'borrador' || cotizacion.estado === 'en_cotizacion'
   const firstOrigen = items
@@ -225,73 +249,148 @@ export function CotizacionDetallePage() {
 
   return (
     <section className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div className="space-y-1">
-          <Link
-            to="/cotizaciones"
-            className="inline-flex items-center text-xs font-medium text-brand-gray hover:text-brand-red transition-colors"
-          >
-            ← Volver a Cotizaciones
-          </Link>
-          <div className="flex flex-wrap items-center gap-3">
-            <h1 className="text-2xl font-bold text-neutral-900">
+      <div className="space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+          <div className="space-y-1 min-w-0">
+            <Link
+              to="/cotizaciones"
+              className="inline-flex items-center text-xs font-medium text-brand-gray hover:text-brand-red transition-colors"
+            >
+              ← Volver a Cotizaciones
+            </Link>
+            <h1 className="text-2xl font-bold text-neutral-900 truncate">
               {showSkeleton ? `Cotización #${id}` : cotizacion.titulo || `Cotización #${id}`}
             </h1>
-            {!showSkeleton && estadoBadge && (
-              <span
-                className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium border ${estadoBadge.className}`}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <div className="relative" ref={menuRef}>
+              <button
+                type="button"
+                onClick={() => setMenuOpen((open) => !open)}
+                disabled={showSkeleton || !canEdit}
+                aria-label="Más acciones"
+                aria-expanded={menuOpen}
+                className="px-2.5 py-2 rounded-lg border border-neutral-300 bg-white text-sm font-bold text-neutral-700 hover:border-brand-red hover:text-brand-red disabled:opacity-50 transition-colors cursor-pointer leading-none"
               >
-                {estadoBadge.label}
-              </span>
+                ⋯
+              </button>
+              {menuOpen && canEdit && (
+                <div className="absolute right-0 mt-1.5 w-40 rounded-xl border border-neutral-200 bg-white shadow-lg py-1 z-30">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMenuOpen(false)
+                      handleCambiarEstado({ estado: 'anulada', requiresConfirm: true })
+                    }}
+                    disabled={changingEstado}
+                    className="w-full px-3.5 py-2 text-left text-sm font-medium text-brand-red hover:bg-brand-red/5 disabled:opacity-50 cursor-pointer"
+                  >
+                    Anular
+                  </button>
+                </div>
+              )}
+            </div>
+
+            {!showSkeleton && canEdit && (
+              <button
+                type="button"
+                onClick={() => setShowEditarModal(true)}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-neutral-300 bg-white text-sm font-medium text-neutral-700 hover:border-brand-red hover:text-brand-red transition-colors cursor-pointer"
+              >
+                <svg
+                  className="w-4 h-4"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M12 20h9" />
+                  <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4Z" />
+                </svg>
+                <span>Editar</span>
+              </button>
+            )}
+
+            {!showSkeleton && nextStep && (
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => handleCambiarEstado(nextStep)}
+                  disabled={changingEstado || loading || Boolean(advanceMissing)}
+                  className="px-4 py-2 rounded-lg bg-brand-red text-white text-sm font-semibold hover:bg-brand-red-dark disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                >
+                  {changingEstado ? 'Guardando...' : nextStep.label}
+                </button>
+                {advanceMissing && (
+                  <span className="text-xs font-medium text-amber-700">
+                    {advanceMissing}
+                  </span>
+                )}
+              </div>
             )}
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
-          {!showSkeleton && canEdit && (
-            <button
-              type="button"
-              onClick={() => setShowEditarModal(true)}
-              className="px-3.5 py-2 rounded-lg border border-neutral-300 bg-white text-sm font-medium text-neutral-700 hover:border-brand-red hover:text-brand-red transition-colors cursor-pointer"
-            >
-              Editar
-            </button>
-          )}
-          {!showSkeleton && nextEstados.map((nextEstado) => {
-            const isAnular = nextEstado === 'anulada'
-            return (
-              <button
-                key={nextEstado}
-                type="button"
-                onClick={() => handleCambiarEstado(nextEstado)}
-                disabled={changingEstado || loading}
-                className={`px-3.5 py-2 rounded-lg text-sm font-medium border transition-colors cursor-pointer disabled:opacity-50 ${
-                  isAnular
-                    ? 'border-brand-red/40 bg-white text-brand-red hover:bg-brand-red hover:text-white'
-                    : 'border-neutral-300 bg-white text-neutral-700 hover:border-brand-red hover:text-brand-red'
-                }`}
-              >
-                {changingEstado ? 'Guardando...' : TRANSITION_LABELS[nextEstado] ?? nextEstado}
-              </button>
-            )
-          })}
-          <button
-            type="button"
-            onClick={handleDownloadCuadro}
-            disabled={downloading || showSkeleton}
-            className="px-3.5 py-2 rounded-lg border border-neutral-300 bg-white text-sm font-medium text-neutral-700 hover:border-brand-red hover:text-brand-red disabled:opacity-50 transition-colors cursor-pointer"
+        {showSkeleton ? (
+          <div className="flex items-center gap-3">
+            <Skeleton variant="text" className="h-4 w-20" />
+            <Skeleton variant="text" className="h-px w-12" />
+            <Skeleton variant="text" className="h-4 w-28" />
+            <Skeleton variant="text" className="h-px w-12" />
+            <Skeleton variant="text" className="h-4 w-24" />
+          </div>
+        ) : cotizacion.estado === 'anulada' ? (
+          <p className="text-xs font-medium text-brand-red">
+            Estado: Anulada
+          </p>
+        ) : (
+          <div
+            className="flex items-center gap-2 sm:gap-3 overflow-x-auto pb-1 select-none"
+            aria-label="Progreso de la cotización"
           >
-            {downloading ? 'Descargando...' : 'Excel cuadro'}
-          </button>
-          <button
-            type="button"
-            onClick={handleReload}
-            disabled={loading}
-            className="px-3.5 py-2 rounded-lg bg-brand-red text-white text-sm font-medium hover:bg-brand-red-dark disabled:opacity-50 transition-colors cursor-pointer"
-          >
-            Actualizar
-          </button>
-        </div>
+            {ESTADO_STEPS.map((step, index) => {
+              const isCurrent = index === currentStepIndex
+              const isCompleted = currentStepIndex >= 0 && index < currentStepIndex
+              return (
+                <div key={step.id} className="flex items-center gap-2 sm:gap-3 shrink-0">
+                  <div className="inline-flex items-center gap-1.5 text-xs sm:text-sm">
+                    <span
+                      className={`inline-block w-2.5 h-2.5 rounded-full border ${
+                        isCurrent
+                          ? 'bg-brand-red border-brand-red'
+                          : isCompleted
+                            ? 'bg-emerald-600 border-emerald-600'
+                            : 'bg-white border-neutral-400'
+                      }`}
+                    />
+                    <span
+                      className={
+                        isCurrent
+                          ? 'font-semibold text-neutral-900'
+                          : isCompleted
+                            ? 'font-medium text-emerald-700'
+                            : 'text-neutral-500'
+                      }
+                    >
+                      {step.label}
+                    </span>
+                  </div>
+                  {index < ESTADO_STEPS.length - 1 && (
+                    <span
+                      className={`w-8 sm:w-14 h-px ${
+                        currentStepIndex > index ? 'bg-emerald-500' : 'bg-neutral-300'
+                      }`}
+                    />
+                  )}
+                </div>
+              )
+            })}
+          </div>
+        )}
       </div>
 
       {successMsg && (
@@ -436,6 +535,17 @@ export function CotizacionDetallePage() {
                   + Agregar proveedor
                 </button>
               </div>
+            )}
+
+            {activeTab === 'cuadro' && (
+              <button
+                type="button"
+                onClick={handleDownloadCuadro}
+                disabled={downloading || showSkeleton}
+                className="px-3.5 py-2 rounded-lg border border-neutral-300 bg-white text-xs font-semibold text-neutral-700 hover:border-brand-red hover:text-brand-red disabled:opacity-50 transition-colors cursor-pointer"
+              >
+                {downloading ? 'Descargando...' : 'Descargar comparativo'}
+              </button>
             )}
           </div>
 
@@ -628,14 +738,16 @@ export function CotizacionDetallePage() {
           </div>
         </div>
       ) : null}
-      {showAnularModal && (
+      {confirmEstado && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
           <div className="w-full max-w-md bg-white rounded-2xl shadow-lg border border-neutral-200 overflow-hidden">
             <div className="px-6 py-4 border-b border-neutral-200 flex items-center justify-between">
-              <h2 className="text-lg font-bold text-neutral-900">Anular Cotización</h2>
+              <h2 className="text-lg font-bold text-neutral-900">
+                Confirmar cambio de estado
+              </h2>
               <button
                 type="button"
-                onClick={() => setShowAnularModal(false)}
+                onClick={() => setConfirmEstado(null)}
                 disabled={changingEstado}
                 className="text-neutral-400 hover:text-neutral-700 text-xl leading-none px-2 cursor-pointer disabled:opacity-40"
                 aria-label="Cerrar"
@@ -644,16 +756,29 @@ export function CotizacionDetallePage() {
               </button>
             </div>
             <div className="p-6 text-sm text-neutral-700">
-              ¿Seguro que deseas anular la cotización{' '}
-              <span className="font-semibold text-neutral-900">
-                {cotizacion.codigo ?? `#${id}`}
-              </span>
-              ? Esta acción no se puede revertir.
+              {confirmEstado.estado === 'anulada' ? (
+                <>
+                  ¿Seguro que deseas anular la cotización{' '}
+                  <span className="font-semibold text-neutral-900">
+                    {cotizacion.codigo ?? `#${id}`}
+                  </span>
+                  ? Esta acción no se puede revertir.
+                </>
+              ) : (
+                <>
+                  ¿Seguro que deseas pasar la cotización{' '}
+                  <span className="font-semibold text-neutral-900">
+                    {cotizacion.codigo ?? `#${id}`}
+                  </span>{' '}
+                  a <span className="font-semibold text-neutral-900">{ESTADO_LABELS[confirmEstado.estado] ?? confirmEstado.estado}</span>?
+                  Al adjudicar se bloqueará la edición de ítems y proveedores.
+                </>
+              )}
             </div>
             <div className="px-6 py-3 border-t border-neutral-200 bg-neutral-50 flex items-center justify-end gap-3">
               <button
                 type="button"
-                onClick={() => setShowAnularModal(false)}
+                onClick={() => setConfirmEstado(null)}
                 disabled={changingEstado}
                 className="px-4 py-2 rounded-lg border border-neutral-300 bg-white text-sm font-medium text-neutral-700 hover:bg-neutral-100 cursor-pointer disabled:opacity-50"
               >
@@ -661,11 +786,11 @@ export function CotizacionDetallePage() {
               </button>
               <button
                 type="button"
-                onClick={() => handleCambiarEstado('anulada', true)}
+                onClick={() => handleCambiarEstado(confirmEstado, true)}
                 disabled={changingEstado}
                 className="px-4 py-2 rounded-lg bg-brand-red text-white text-sm font-semibold hover:bg-brand-red-dark cursor-pointer disabled:opacity-50"
               >
-                {changingEstado ? 'Anulando...' : 'Proceder'}
+                {changingEstado ? 'Guardando...' : 'Confirmar'}
               </button>
             </div>
           </div>
