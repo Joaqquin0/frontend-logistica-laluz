@@ -1,6 +1,8 @@
-import { useEffect, useState, useCallback, useMemo } from 'react'
+import { Fragment, useEffect, useState, useCallback, useMemo } from 'react'
 import { requerimientosService } from '@/modules/requerimientos/services/requerimientosService'
 import { RequerimientoDetalleModal } from '@/modules/requerimientos/components/RequerimientoDetalleModal'
+import { RequerimientoItemsPanel } from '@/modules/requerimientos/components/RequerimientoItemsPanel'
+import { getItemCodes, normalizeDetalle } from '@/modules/requerimientos/utils/requerimientoItems'
 import { CrearCotizacionModal } from '@/modules/cotizaciones/components/CrearCotizacionModal'
 import { EmpresaChips } from '@/shared/components/EmpresaChips'
 import { TablePagination } from '@/shared/components/TablePagination'
@@ -9,10 +11,12 @@ import { useDelayedLoading } from '@/shared/hooks/useDelayedLoading'
 import {
   countByEmpresa,
   extractList,
-  formatCellValue,
   formatColumnLabel,
+  getCellClass,
   getCurrentMonthRange,
   getVisibleColumns,
+  getWrapColumns,
+  renderCell,
 } from '@/shared/utils/hisTable'
 
 const ESTADOS_REQ = [
@@ -110,7 +114,12 @@ export function RequerimientosPage() {
   const [successMsg, setSuccessMsg] = useState('')
   const [reloadKey, setReloadKey] = useState(0)
 
+  // reqKey -> { empresa_db, ano_periodo, cod_periodo, num_requeri, articulos? }
+  // Sin `articulos` = requerimiento completo; con `articulos` = solo esos ítems.
   const [selectedReqMap, setSelectedReqMap] = useState({})
+  const [expandedMap, setExpandedMap] = useState({})
+  // reqKey -> { status: 'loading' | 'ok' | 'error', items, error }
+  const [itemsCache, setItemsCache] = useState({})
   const [modalOpen, setModalOpen] = useState(false)
   const [detalleReq, setDetalleReq] = useState(null)
 
@@ -171,6 +180,10 @@ export function RequerimientosPage() {
     }
     return cols
   }, [filteredItems])
+  const wrapColumns = useMemo(
+    () => getWrapColumns(filteredItems, visibleColumns),
+    [filteredItems, visibleColumns],
+  )
   const sortedItems = useMemo(() => {
     if (!sortConfig.key) return filteredItems
     const { key, direction } = sortConfig
@@ -187,7 +200,9 @@ export function RequerimientosPage() {
   const rangeFrom = totalItems === 0 ? 0 : (safePage - 1) * perPage + 1
   const rangeTo = Math.min(safePage * perPage, totalItems)
   const selectedRequerimientos = useMemo(() => Object.values(selectedReqMap), [selectedReqMap])
+  const partialCount = selectedRequerimientos.filter((r) => Array.isArray(r.articulos)).length
   const activeReqKey = detalleReq ? getReqKey(detalleReq) : null
+  const tableColSpan = visibleColumns.length + 2
 
   function handleSort(col) {
     setPage(1)
@@ -206,16 +221,91 @@ export function RequerimientosPage() {
     setter(value)
   }
 
+  // Sin selección o selección parcial → requerimiento completo. Completo → se quita.
   function toggleRowSelection(row) {
     const key = getReqKey(row)
     setSelectedReqMap((prev) => {
-      if (prev[key]) {
+      const entry = prev[key]
+      if (entry && !Array.isArray(entry.articulos)) {
         const next = { ...prev }
         delete next[key]
         return next
       }
       return { ...prev, [key]: toCotizacionReq(row) }
     })
+  }
+
+  function clearRowSelection(row) {
+    const key = getReqKey(row)
+    setSelectedReqMap((prev) => {
+      if (!prev[key]) return prev
+      const next = { ...prev }
+      delete next[key]
+      return next
+    })
+  }
+
+  function selectWholeRow(row) {
+    const key = getReqKey(row)
+    setSelectedReqMap((prev) => ({ ...prev, [key]: toCotizacionReq(row) }))
+  }
+
+  function toggleItemSelection(row, code) {
+    const key = getReqKey(row)
+    const allCodes = getItemCodes(itemsCache[key]?.items)
+    if (!code || allCodes.length === 0) return
+
+    setSelectedReqMap((prev) => {
+      const entry = prev[key]
+      const current = new Set(entry ? (entry.articulos ?? allCodes) : [])
+      if (current.has(code)) current.delete(code)
+      else current.add(code)
+
+      const nextCodes = allCodes.filter((c) => current.has(c))
+      const next = { ...prev }
+      if (nextCodes.length === 0) {
+        delete next[key]
+      } else if (nextCodes.length === allCodes.length) {
+        next[key] = toCotizacionReq(row)
+      } else {
+        next[key] = { ...toCotizacionReq(row), articulos: nextCodes }
+      }
+      return next
+    })
+  }
+
+  function loadItems(row, { force = false } = {}) {
+    const key = getReqKey(row)
+    const cached = itemsCache[key]
+    if (!force && cached && cached.status !== 'error') return
+
+    const req = toCotizacionReq(row)
+    setItemsCache((prev) => ({ ...prev, [key]: { status: 'loading', items: [] } }))
+    requerimientosService
+      .getRequerimientoDetalle(req.empresa_db, req.ano_periodo, req.cod_periodo, req.num_requeri)
+      .then((res) => {
+        setItemsCache((prev) => ({
+          ...prev,
+          [key]: { status: 'ok', items: normalizeDetalle(res).items },
+        }))
+      })
+      .catch((err) => {
+        setItemsCache((prev) => ({
+          ...prev,
+          [key]: {
+            status: 'error',
+            items: [],
+            error: err.message || 'No se pudieron cargar los ítems del requerimiento.',
+          },
+        }))
+      })
+  }
+
+  function toggleExpanded(row) {
+    const key = getReqKey(row)
+    const willExpand = !expandedMap[key]
+    setExpandedMap((prev) => ({ ...prev, [key]: willExpand }))
+    if (willExpand) loadItems(row)
   }
 
   return (
@@ -235,10 +325,25 @@ export function RequerimientosPage() {
           className="px-4 py-2.5 rounded-lg bg-brand-red text-white text-sm font-semibold hover:bg-brand-red-dark disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer shrink-0"
         >
           {selectedRequerimientos.length > 0
-            ? `Generar cotización (${selectedRequerimientos.length})`
+            ? `Generar cotización (${selectedRequerimientos.length} req.)`
             : 'Generar cotización'}
         </button>
       </div>
+
+      {selectedRequerimientos.length > 0 && (
+        <p className="-mt-3 text-xs text-brand-gray">
+          {selectedRequerimientos.length} requerimiento(s) seleccionado(s)
+          {partialCount > 0 ? ` · ${partialCount} con solo algunos ítems` : ''}. Despliega una
+          fila con ▸ para elegir ítems específicos.
+          <button
+            type="button"
+            onClick={() => setSelectedReqMap({})}
+            className="ml-2 font-medium text-brand-red hover:underline cursor-pointer"
+          >
+            Limpiar selección
+          </button>
+        </p>
+      )}
 
       {successMsg && (
         <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-sm text-emerald-800 flex items-center justify-between gap-4">
@@ -317,6 +422,8 @@ export function RequerimientosPage() {
           onClick={() => {
             setLoading(true)
             setError('')
+            setItemsCache({})
+            setExpandedMap({})
             setReloadKey((k) => k + 1)
           }}
           disabled={loading}
@@ -358,6 +465,9 @@ export function RequerimientosPage() {
               <table className="w-full text-left text-sm">
                 <thead className="bg-neutral-50 border-b border-neutral-200 text-xs uppercase text-brand-gray">
                   <tr>
+                    <th className="w-9 p-0">
+                      <span className="sr-only">Desplegar ítems</span>
+                    </th>
                     <th className="w-11 p-0">
                       <span className="sr-only">Seleccionar</span>
                     </th>
@@ -378,7 +488,7 @@ export function RequerimientosPage() {
                                 : 'descending'
                               : 'none'
                           }
-                          className="px-4 py-3 font-semibold whitespace-nowrap"
+                          className="px-3 py-3 font-semibold whitespace-nowrap"
                         >
                           <button
                             type="button"
@@ -400,23 +510,57 @@ export function RequerimientosPage() {
                 <tbody className="divide-y divide-neutral-100">
                   {paginatedItems.map((row, idx) => {
                     const reqKey = getReqKey(row)
-                    const isChecked = Boolean(selectedReqMap[reqKey])
+                    const entry = selectedReqMap[reqKey]
+                    const isPartial = Boolean(entry) && Array.isArray(entry.articulos)
+                    const isChecked = Boolean(entry) && !isPartial
+                    const isExpanded = Boolean(expandedMap[reqKey])
+                    const itemsState = itemsCache[reqKey]
                     const isActiveRow = activeReqKey === reqKey
                     const rowClass = isActiveRow
                       ? 'bg-neutral-100 shadow-[inset_3px_0_0_#525252] hover:bg-neutral-100'
-                      : isChecked
+                      : entry
                         ? 'bg-brand-red/5 shadow-[inset_3px_0_0_#B11A1A] hover:bg-brand-red/10'
                         : 'hover:bg-neutral-50'
+                    const allCodes = getItemCodes(itemsState?.items)
+                    const selectedCodes = new Set(entry ? (entry.articulos ?? allCodes) : [])
                     return (
-                      <tr key={`${reqKey}-${idx}`} className={`transition-colors ${rowClass}`}>
+                      <Fragment key={`${reqKey}-${idx}`}>
+                      <tr className={`transition-colors ${rowClass}`}>
+                        <td className="p-0 w-9">
+                          <button
+                            type="button"
+                            onClick={() => toggleExpanded(row)}
+                            aria-expanded={isExpanded}
+                            aria-label={isExpanded ? 'Ocultar ítems' : 'Ver ítems'}
+                            title={isExpanded ? 'Ocultar ítems' : 'Ver y seleccionar ítems'}
+                            className="flex items-center justify-center w-9 h-11 text-neutral-500 hover:text-brand-red cursor-pointer"
+                          >
+                            <span
+                              aria-hidden="true"
+                              className={`inline-block text-base leading-none transition-transform ${
+                                isExpanded ? 'rotate-90' : ''
+                              }`}
+                            >
+                              ▸
+                            </span>
+                          </button>
+                        </td>
                         <td className="p-0 w-11">
                           <label className="flex items-center justify-center w-11 h-11 min-w-[40px] cursor-pointer">
                             <input
                               type="checkbox"
                               checked={isChecked}
+                              ref={(el) => {
+                                if (el) el.indeterminate = isPartial
+                              }}
                               onChange={() => toggleRowSelection(row)}
                               className="w-4 h-4 rounded border-neutral-300 accent-brand-red cursor-pointer"
                               aria-label="Seleccionar requerimiento"
+                              title={
+                                isPartial
+                                  ? `${entry.articulos.length} ítem(s) seleccionados · clic para incluir todos`
+                                  : undefined
+                              }
                             />
                           </label>
                         </td>
@@ -425,7 +569,10 @@ export function RequerimientosPage() {
                           const isReqNumCol =
                             colLower === 'num_requeri' || colLower === 'nro_requerimiento'
                           return (
-                            <td key={col} className="px-4 py-3 text-neutral-700 whitespace-nowrap">
+                            <td
+                              key={col}
+                              className={`px-3 py-2.5 text-neutral-700 ${getCellClass(wrapColumns.has(col))}`}
+                            >
                               {isReqNumCol ? (
                                 <button
                                   type="button"
@@ -444,12 +591,30 @@ export function RequerimientosPage() {
                                   </span>
                                 </button>
                               ) : (
-                                formatCellValue(col, row[col])
+                                renderCell(col, row[col], wrapColumns.has(col))
                               )}
                             </td>
                           )
                         })}
                       </tr>
+                      {isExpanded && (
+                        <tr className="bg-neutral-50/70">
+                          <td colSpan={tableColSpan} className="pl-20 pr-4 py-3">
+                            <RequerimientoItemsPanel
+                              status={itemsState?.status}
+                              items={itemsState?.items}
+                              error={itemsState?.error}
+                              selectedCodes={selectedCodes}
+                              wholeSelected={isChecked}
+                              onToggleItem={(code) => toggleItemSelection(row, code)}
+                              onSelectAll={() => selectWholeRow(row)}
+                              onClearAll={() => clearRowSelection(row)}
+                              onRetry={() => loadItems(row, { force: true })}
+                            />
+                          </td>
+                        </tr>
+                      )}
+                      </Fragment>
                     )
                   })}
                 </tbody>
@@ -497,7 +662,12 @@ export function RequerimientosPage() {
             : 'closed'
         }
         req={detalleReq}
-        isSelected={activeReqKey ? Boolean(selectedReqMap[activeReqKey]) : false}
+        isSelected={
+          activeReqKey
+            ? Boolean(selectedReqMap[activeReqKey]) &&
+              !Array.isArray(selectedReqMap[activeReqKey].articulos)
+            : false
+        }
         onToggleSelect={() => {
           if (detalleReq) toggleRowSelection(detalleReq)
         }}

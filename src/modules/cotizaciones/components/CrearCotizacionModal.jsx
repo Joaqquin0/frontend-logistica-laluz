@@ -57,7 +57,24 @@ export function CrearCotizacionModal({
 
   function handleReqChange(index, field, value) {
     setRequerimientos((prev) =>
-      prev.map((req, idx) => (idx === index ? { ...req, [field]: value } : req)),
+      prev.map((req, idx) => {
+        if (idx !== index) return req
+        // Si cambia el requerimiento, los ítems elegidos ya no le corresponden.
+        // eslint-disable-next-line no-unused-vars
+        const { articulos, ...rest } = req
+        return { ...rest, [field]: value }
+      }),
+    )
+  }
+
+  function handleIncludeAllItems(index) {
+    setRequerimientos((prev) =>
+      prev.map((req, idx) => {
+        if (idx !== index) return req
+        // eslint-disable-next-line no-unused-vars
+        const { articulos, ...rest } = req
+        return rest
+      }),
     )
   }
 
@@ -83,6 +100,9 @@ export function CrearCotizacionModal({
         ano_periodo: String(r.ano_periodo).trim(),
         cod_periodo: String(r.cod_periodo).trim(),
         num_requeri: String(r.num_requeri).trim(),
+        ...(Array.isArray(r.articulos) && r.articulos.length > 0
+          ? { articulos: r.articulos }
+          : {}),
       }))
       .filter((r) => r.empresa_db && r.ano_periodo && r.cod_periodo && r.num_requeri)
 
@@ -291,6 +311,30 @@ export function CrearCotizacionModal({
                   >
                     ×
                   </button>
+                  <div className="col-span-12 flex items-center gap-2 text-[11px]">
+                    {Array.isArray(req.articulos) && req.articulos.length > 0 ? (
+                      <>
+                        <span className="px-2 py-0.5 rounded-full bg-brand-red/10 text-brand-red font-medium">
+                          {req.articulos.length} ítem(s) seleccionados
+                        </span>
+                        <span
+                          className="text-brand-gray truncate"
+                          title={req.articulos.join(', ')}
+                        >
+                          {req.articulos.join(', ')}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => handleIncludeAllItems(idx)}
+                          className="ml-auto shrink-0 font-medium text-brand-red hover:underline cursor-pointer"
+                        >
+                          Incluir todos
+                        </button>
+                      </>
+                    ) : (
+                      <span className="text-brand-gray">Todos los ítems del requerimiento</span>
+                    )}
+                  </div>
                 </div>
               ))}
             </div>

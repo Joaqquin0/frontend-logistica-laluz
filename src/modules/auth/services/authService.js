@@ -7,12 +7,12 @@ export const authService = {
   },
 
   async logout() {
-    const { data } = await httpClient.post('/auth/logout')
+    const { data } = await httpClient.post('/admin/auth/logout')
     return data
   },
 
   async me() {
-    const { data } = await httpClient.get('/auth/me')
+    const { data } = await httpClient.get('/admin/auth/me')
     return data
   },
 }

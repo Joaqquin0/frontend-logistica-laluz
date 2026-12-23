@@ -7,10 +7,12 @@ import { useDelayedLoading } from '@/shared/hooks/useDelayedLoading'
 import {
   countByEmpresa,
   extractList,
-  formatCellValue,
   formatColumnLabel,
+  getCellClass,
   getCurrentMonthRange,
   getVisibleColumns,
+  getWrapColumns,
+  renderCell,
 } from '@/shared/utils/hisTable'
 
 const ESTADOS_CONSOLIDADO = [
@@ -84,6 +86,10 @@ export function ConsolidadoPage() {
   }, [items, empresaDb])
 
   const visibleColumns = useMemo(() => getVisibleColumns(filteredItems), [filteredItems])
+  const wrapColumns = useMemo(
+    () => getWrapColumns(filteredItems, visibleColumns),
+    [filteredItems, visibleColumns],
+  )
   const totalItems = filteredItems.length
   const totalPages = Math.max(1, Math.ceil(totalItems / perPage))
   const safePage = Math.min(page, totalPages)
@@ -216,7 +222,7 @@ export function ConsolidadoPage() {
                 <thead className="bg-neutral-50 border-b border-neutral-200 text-xs uppercase text-brand-gray">
                   <tr>
                     {visibleColumns.map((col) => (
-                      <th key={col} className="px-4 py-3 font-semibold whitespace-nowrap">
+                      <th key={col} className="px-3 py-3 font-semibold whitespace-nowrap">
                         {formatColumnLabel(col)}
                       </th>
                     ))}
@@ -229,8 +235,11 @@ export function ConsolidadoPage() {
                       className="hover:bg-neutral-50"
                     >
                       {visibleColumns.map((col) => (
-                        <td key={col} className="px-4 py-3 text-neutral-700 whitespace-nowrap">
-                          {formatCellValue(col, row[col])}
+                        <td
+                          key={col}
+                          className={`px-3 py-2.5 text-neutral-700 ${getCellClass(wrapColumns.has(col))}`}
+                        >
+                          {renderCell(col, row[col], wrapColumns.has(col))}
                         </td>
                       ))}
                     </tr>
