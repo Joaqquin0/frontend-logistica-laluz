@@ -5,6 +5,8 @@ import { EditarCotizacionModal } from '@/modules/cotizaciones/components/EditarC
 import { AgregarRequerimientoModal } from '@/modules/cotizaciones/components/AgregarRequerimientoModal'
 import { AgregarProveedorModal } from '@/modules/cotizaciones/components/AgregarProveedorModal'
 import { EditarProveedorModal } from '@/modules/cotizaciones/components/EditarProveedorModal'
+import { ImportarExcelProveedorModal } from '@/modules/cotizaciones/components/ImportarExcelProveedorModal'
+import { EnviarWhatsappModal } from '@/modules/cotizaciones/components/EnviarWhatsappModal'
 import { EditarItemModal } from '@/modules/cotizaciones/components/EditarItemModal'
 import { Skeleton, SkeletonTable } from '@/shared/components/skeleton'
 import { useDelayedLoading } from '@/shared/hooks/useDelayedLoading'
@@ -81,11 +83,14 @@ export function CotizacionDetallePage() {
   const [error, setError] = useState('')
   const [successMsg, setSuccessMsg] = useState('')
   const [downloading, setDownloading] = useState(false)
+  const [downloadingProvId, setDownloadingProvId] = useState(null)
   const [changingEstado, setChangingEstado] = useState(false)
   const [showAnularModal, setShowAnularModal] = useState(false)
   const [showEditarModal, setShowEditarModal] = useState(false)
   const [showAgregarReqModal, setShowAgregarReqModal] = useState(false)
   const [showAgregarProvModal, setShowAgregarProvModal] = useState(false)
+  const [importProveedor, setImportProveedor] = useState(null)
+  const [whatsappProveedores, setWhatsappProveedores] = useState(null)
   const [selectedItem, setSelectedItem] = useState(null)
   const [selectedProveedor, setSelectedProveedor] = useState(null)
   const [reloadKey, setReloadKey] = useState(0)
@@ -138,6 +143,29 @@ export function CotizacionDetallePage() {
       setError(err.message || 'No se pudo descargar el Excel.')
     } finally {
       setDownloading(false)
+    }
+  }
+
+  async function handleDownloadSolicitud(prov) {
+    setDownloadingProvId(prov.id)
+    setError('')
+    try {
+      const blob = await cotizacionesService.descargarExcel(id, {
+        tipo: 'solicitud',
+        proveedor_id: prov.id,
+      })
+      const url = window.URL.createObjectURL(blob)
+      const link = document.createElement('a')
+      link.href = url
+      link.download = `cotizacion_${id}_solicitud_${prov.id}.xlsx`
+      document.body.appendChild(link)
+      link.click()
+      link.remove()
+      window.URL.revokeObjectURL(url)
+    } catch (err) {
+      setError(err.message || 'No se pudo descargar el Excel de solicitud.')
+    } finally {
+      setDownloadingProvId(null)
     }
   }
 
@@ -390,13 +418,24 @@ export function CotizacionDetallePage() {
             )}
 
             {activeTab === 'proveedores' && canEdit && (
-              <button
-                type="button"
-                onClick={() => setShowAgregarProvModal(true)}
-                className="px-3.5 py-2 rounded-lg bg-brand-red text-white text-xs font-semibold hover:bg-brand-red-dark transition-colors cursor-pointer"
-              >
-                + Agregar proveedor
-              </button>
+              <div className="flex flex-wrap items-center gap-2">
+                {proveedores.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setWhatsappProveedores(proveedores)}
+                    className="px-3.5 py-2 rounded-lg border border-emerald-200 bg-emerald-50 text-emerald-700 text-xs font-semibold hover:bg-emerald-100 transition-colors cursor-pointer"
+                  >
+                    Enviar WhatsApp a todos
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setShowAgregarProvModal(true)}
+                  className="px-3.5 py-2 rounded-lg bg-brand-red text-white text-xs font-semibold hover:bg-brand-red-dark transition-colors cursor-pointer"
+                >
+                  + Agregar proveedor
+                </button>
+              </div>
             )}
           </div>
 
@@ -476,9 +515,18 @@ export function CotizacionDetallePage() {
                           {prov.solicitud_enviada_at && (
                             <span className="shrink-0 px-2 py-0.5 rounded-full text-[11px] font-medium bg-emerald-50 text-emerald-700 border border-emerald-200">
                               Enviado
+                              {Number(prov.solicitud_envios) > 1
+                                ? ` (${prov.solicitud_envios})`
+                                : ''}
                             </span>
                           )}
                         </div>
+
+                        {prov.solicitud_error && (
+                          <p className="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5">
+                            {prov.solicitud_error}
+                          </p>
+                        )}
 
                         <div className="grid grid-cols-2 gap-2 text-xs pt-2 border-t border-neutral-100">
                           <div>
@@ -502,25 +550,58 @@ export function CotizacionDetallePage() {
                         </div>
                       </div>
 
-                      <div className="flex items-center justify-between gap-2 pt-3 border-t border-neutral-100">
-                        <button
-                          type="button"
-                          onClick={() => setSelectedProveedor(prov)}
-                          className="px-3 py-1.5 rounded-lg text-xs font-medium bg-neutral-100 text-neutral-700 hover:bg-brand-red hover:text-white transition-colors cursor-pointer"
-                        >
-                          Más información
-                        </button>
-
-                        {prov.whatsapp_url && (
-                          <a
-                            href={prov.whatsapp_url}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="inline-flex items-center px-3 py-1.5 rounded-lg text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 transition-colors"
+                      <div className="space-y-2 pt-3 border-t border-neutral-100">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => handleDownloadSolicitud(prov)}
+                            disabled={downloadingProvId === prov.id}
+                            className="px-2.5 py-1.5 rounded-lg text-xs font-medium border border-neutral-300 bg-white text-neutral-700 hover:border-brand-red hover:text-brand-red disabled:opacity-50 transition-colors cursor-pointer"
                           >
-                            WhatsApp
-                          </a>
-                        )}
+                            {downloadingProvId === prov.id ? 'Descargando...' : 'Excel solicitud'}
+                          </button>
+
+                          {canEdit && (
+                            <button
+                              type="button"
+                              onClick={() => setImportProveedor(prov)}
+                              className="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-brand-red text-white hover:bg-brand-red-dark transition-colors cursor-pointer"
+                            >
+                              Importar Excel
+                            </button>
+                          )}
+                        </div>
+
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <button
+                            type="button"
+                            onClick={() => setSelectedProveedor(prov)}
+                            className="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-neutral-100 text-neutral-700 hover:bg-brand-red hover:text-white transition-colors cursor-pointer"
+                          >
+                            Más información
+                          </button>
+
+                          {canEdit ? (
+                            <button
+                              type="button"
+                              onClick={() => setWhatsappProveedores([prov])}
+                              className="inline-flex items-center px-2.5 py-1.5 rounded-lg text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 transition-colors cursor-pointer"
+                            >
+                              WhatsApp
+                            </button>
+                          ) : (
+                            prov.whatsapp_url && (
+                              <a
+                                href={prov.whatsapp_url}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="inline-flex items-center px-2.5 py-1.5 rounded-lg text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 transition-colors"
+                              >
+                                WhatsApp
+                              </a>
+                            )
+                          )}
+                        </div>
                       </div>
                     </div>
                   ))}
@@ -643,6 +724,34 @@ export function CotizacionDetallePage() {
         }}
         onDeleted={() => {
           setSuccessMsg('Proveedor eliminado correctamente.')
+          setLoading(true)
+          setReloadKey((k) => k + 1)
+        }}
+      />
+      <ImportarExcelProveedorModal
+        key={importProveedor?.id ?? 'import-closed'}
+        proveedor={importProveedor}
+        cotizacionId={id}
+        onClose={() => setImportProveedor(null)}
+        onImported={(_, prov) => {
+          setSuccessMsg(
+            `Precios importados correctamente para ${prov?.razon_social ?? 'el proveedor'}.`,
+          )
+          setLoading(true)
+          setReloadKey((k) => k + 1)
+        }}
+      />
+      <EnviarWhatsappModal
+        key={
+          whatsappProveedores
+            ? whatsappProveedores.map((p) => p.id).join(',')
+            : 'wa-closed'
+        }
+        isOpen={Boolean(whatsappProveedores)}
+        cotizacionId={id}
+        proveedores={whatsappProveedores ?? []}
+        onClose={() => setWhatsappProveedores(null)}
+        onSent={() => {
           setLoading(true)
           setReloadKey((k) => k + 1)
         }}
