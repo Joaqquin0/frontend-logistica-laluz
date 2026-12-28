@@ -21,8 +21,6 @@ export function RequerimientoItemsPanel({
   selectedCodes,
   wholeSelected = false,
   onToggleItem,
-  onSelectAll,
-  onClearAll,
   onRetry,
 }) {
   const columns = useMemo(() => getItemColumns(items, 6), [items])
@@ -65,27 +63,8 @@ export function RequerimientoItemsPanel({
 
   return (
     <div className="space-y-2">
-      <div className="flex items-center justify-between gap-3 text-xs">
-        <span className="text-brand-gray">
-          {selectedCount} de {items.length} ítems seleccionados
-        </span>
-        <div className="flex items-center gap-3">
-          <button
-            type="button"
-            onClick={onSelectAll}
-            className="font-medium text-brand-red hover:underline cursor-pointer"
-          >
-            Seleccionar todos
-          </button>
-          <button
-            type="button"
-            onClick={onClearAll}
-            disabled={selectedCount === 0}
-            className="font-medium text-neutral-600 hover:underline disabled:opacity-40 disabled:no-underline cursor-pointer disabled:cursor-not-allowed"
-          >
-            Quitar todos
-          </button>
-        </div>
+      <div className="text-xs text-brand-gray">
+        {selectedCount} de {items.length} ítems seleccionados
       </div>
 
       <div className="rounded-lg border border-neutral-200 bg-white overflow-x-auto">

@@ -1,5 +1,5 @@
 import { useEffect, useState, useCallback, useMemo } from 'react'
-import { Link } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import { cotizacionesService } from '@/modules/cotizaciones/services/cotizacionesService'
 import { CrearCotizacionModal } from '@/modules/cotizaciones/components/CrearCotizacionModal'
 import { TablePagination } from '@/shared/components/TablePagination'
@@ -23,6 +23,7 @@ const ESTADOS_COT = [
 ]
 
 export function CotizacionesPage() {
+  const navigate = useNavigate()
   const [estado, setEstado] = useState('')
   const [buscar, setBuscar] = useState('')
   const [debouncedBuscar, setDebouncedBuscar] = useState('')
@@ -87,7 +88,10 @@ export function CotizacionesPage() {
     }
   }, [fetchList, reloadKey])
 
-  const visibleColumns = useMemo(() => getVisibleColumns(items), [items])
+  const visibleColumns = useMemo(
+    () => getVisibleColumns(items).filter((col) => col.toLowerCase() !== 'id'),
+    [items],
+  )
   const wrapColumns = useMemo(() => getWrapColumns(items, visibleColumns), [items, visibleColumns])
   const totalItems = serverPagination?.total ?? items.length
   const totalPages = Math.max(1, serverPagination?.lastPage ?? 1)
@@ -187,7 +191,7 @@ export function CotizacionesPage() {
 
       <div className="bg-white rounded-xl border border-neutral-200 shadow-xs overflow-hidden">
         {showSkeleton ? (
-          <SkeletonTable rows={Math.min(perPage, 8)} columns={6} />
+          <SkeletonTable rows={Math.min(perPage, 8)} columns={5} />
         ) : items.length === 0 ? (
           <div className="p-8 text-center text-sm text-brand-gray animate-fade-in">
             No hay registros para los filtros seleccionados.
@@ -203,36 +207,33 @@ export function CotizacionesPage() {
                         {formatColumnLabel(col)}
                       </th>
                     ))}
-                    <th className="px-4 py-3 font-semibold whitespace-nowrap text-right">
-                      Acciones
-                    </th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-neutral-100">
-                  {items.map((row, idx) => (
-                    <tr key={row.id ?? idx} className="hover:bg-neutral-50">
-                      {visibleColumns.map((col) => (
-                        <td
-                          key={col}
-                          className={`px-3 py-2.5 text-neutral-700 ${getCellClass(wrapColumns.has(col))}`}
-                        >
-                          {renderCell(col, row[col], wrapColumns.has(col))}
-                        </td>
-                      ))}
-                      <td className="px-4 py-3 whitespace-nowrap text-right">
-                        {row.id !== undefined ? (
-                          <Link
-                            to={`/cotizaciones/${row.id}`}
-                            className="inline-flex items-center px-2.5 py-1 rounded-md text-xs font-medium bg-brand-red/10 text-brand-red hover:bg-brand-red hover:text-white transition-colors"
+                  {items.map((row, idx) => {
+                    const hasId = row.id !== undefined && row.id !== null
+                    return (
+                      <tr
+                        key={row.id ?? idx}
+                        onClick={hasId ? () => navigate(`/cotizaciones/${row.id}`) : undefined}
+                        className={
+                          hasId
+                            ? 'hover:bg-brand-red/8 cursor-pointer transition-colors'
+                            : 'hover:bg-neutral-50'
+                        }
+                        title={hasId ? 'Clic para ver detalle de la cotización' : undefined}
+                      >
+                        {visibleColumns.map((col) => (
+                          <td
+                            key={col}
+                            className={`px-3 py-2.5 text-neutral-700 ${getCellClass(wrapColumns.has(col))}`}
                           >
-                            Ver detalle
-                          </Link>
-                        ) : (
-                          '—'
-                        )}
-                      </td>
-                    </tr>
-                  ))}
+                            {renderCell(col, row[col], wrapColumns.has(col))}
+                          </td>
+                        ))}
+                      </tr>
+                    )
+                  })}
                 </tbody>
               </table>
             </div>

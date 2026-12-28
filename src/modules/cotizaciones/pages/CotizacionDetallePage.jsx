@@ -5,9 +5,12 @@ import { EditarCotizacionModal } from '@/modules/cotizaciones/components/EditarC
 import { AgregarRequerimientoModal } from '@/modules/cotizaciones/components/AgregarRequerimientoModal'
 import { AgregarProveedorModal } from '@/modules/cotizaciones/components/AgregarProveedorModal'
 import { EditarProveedorModal } from '@/modules/cotizaciones/components/EditarProveedorModal'
+import { ProveedorCard } from '@/modules/cotizaciones/components/ProveedorCard'
 import { ImportarExcelProveedorModal } from '@/modules/cotizaciones/components/ImportarExcelProveedorModal'
 import { EnviarWhatsappModal } from '@/modules/cotizaciones/components/EnviarWhatsappModal'
+import { CuadroComparativo } from '@/modules/cotizaciones/components/CuadroComparativo'
 import { EditarItemModal } from '@/modules/cotizaciones/components/EditarItemModal'
+import { generarSolicitudPdf } from '@/modules/cotizaciones/utils/generarSolicitudPdf'
 import { Skeleton, SkeletonTable } from '@/shared/components/skeleton'
 import { useDelayedLoading } from '@/shared/hooks/useDelayedLoading'
 
@@ -29,7 +32,7 @@ const ESTADO_LABELS = {
   anulada: 'Anulada',
 }
 
-function getAdvanceRequirement(estado, items, proveedores) {
+function getAdvanceRequirement(estado, items, proveedores, cuadro) {
   if (estado === 'borrador') {
     const missing = []
     if (items.length === 0) missing.push('ítems')
@@ -39,6 +42,12 @@ function getAdvanceRequirement(estado, items, proveedores) {
   if (estado === 'en_cotizacion') {
     if (items.length === 0) return 'Faltan ítems'
     if (proveedores.length === 0) return 'Faltan proveedores'
+    const resumen = cuadro?.data?.resumen ?? cuadro?.resumen ?? null
+    const totalItems = Number(resumen?.items ?? items.length)
+    const adjItems = Number(resumen?.items_adjudicados ?? 0)
+    if (totalItems > 0 && adjItems < totalItems) {
+      return `Faltan adjudicar ${totalItems - adjItems} ítem(s)`
+    }
     return ''
   }
   return ''
@@ -47,7 +56,7 @@ function getAdvanceRequirement(estado, items, proveedores) {
 const TABS = [
   { id: 'items', label: 'Ítems' },
   { id: 'proveedores', label: 'Proveedores' },
-  { id: 'cuadro', label: 'Cuadro comparativo' },
+  { id: 'cuadro', label: 'Precios por proveedores' },
 ]
 
 function normalizeDetalle(response) {
@@ -97,6 +106,8 @@ export function CotizacionDetallePage() {
   const [successMsg, setSuccessMsg] = useState('')
   const [downloading, setDownloading] = useState(false)
   const [downloadingProvId, setDownloadingProvId] = useState(null)
+  const [adjudicando, setAdjudicando] = useState(false)
+  const [savingPrecio, setSavingPrecio] = useState(false)
   const [changingEstado, setChangingEstado] = useState(false)
   const [confirmEstado, setConfirmEstado] = useState(null)
   const [menuOpen, setMenuOpen] = useState(false)
@@ -189,6 +200,30 @@ export function CotizacionDetallePage() {
     }
   }
 
+  async function handleDownloadSolicitudPdf(prov) {
+    setDownloadingProvId(prov.id)
+    setError('')
+    try {
+      const { blob, fileName } = await generarSolicitudPdf({
+        cotizacion: cotizacion.id ? cotizacion : { ...cotizacion, id },
+        items,
+        proveedor: prov,
+      })
+      const url = window.URL.createObjectURL(blob)
+      const link = document.createElement('a')
+      link.href = url
+      link.download = fileName
+      document.body.appendChild(link)
+      link.click()
+      link.remove()
+      window.URL.revokeObjectURL(url)
+    } catch (err) {
+      setError(err.message || 'No se pudo generar el PDF de solicitud.')
+    } finally {
+      setDownloadingProvId(null)
+    }
+  }
+
   async function handleCambiarEstado(nextStep, confirmed = false) {
     if (!nextStep) return
     if (nextStep.requiresConfirm && !confirmed) {
@@ -214,6 +249,58 @@ export function CotizacionDetallePage() {
     }
   }
 
+  async function handleAdjudicarMejorPrecio() {
+    setAdjudicando(true)
+    setError('')
+    setSuccessMsg('')
+    try {
+      await cotizacionesService.adjudicar(id, { modo: 'mejor_precio' })
+      setSuccessMsg('Ítems adjudicados automáticamente al mejor precio.')
+      setLoading(true)
+      setReloadKey((k) => k + 1)
+    } catch (err) {
+      setError(err.message || 'No se pudo adjudicar la cotización.')
+    } finally {
+      setAdjudicando(false)
+    }
+  }
+
+  async function handleAdjudicarSeleccion(itemsPayload) {
+    setAdjudicando(true)
+    setError('')
+    setSuccessMsg('')
+    try {
+      await cotizacionesService.adjudicar(id, { items: itemsPayload })
+      setSuccessMsg(
+        `Adjudicación guardada para ${itemsPayload.length} ítem(s).`,
+      )
+      setLoading(true)
+      setReloadKey((k) => k + 1)
+    } catch (err) {
+      setError(err.message || 'No se pudo guardar la adjudicación.')
+    } finally {
+      setAdjudicando(false)
+    }
+  }
+
+  async function handleGuardarPrecio(provId, preciosPayload) {
+    setSavingPrecio(true)
+    setError('')
+    setSuccessMsg('')
+    try {
+      await cotizacionesService.guardarPreciosProveedor(id, provId, preciosPayload)
+      setSuccessMsg('Precio actualizado correctamente. Se recalculó el cuadro comparativo.')
+      setLoading(true)
+      setReloadKey((k) => k + 1)
+      return true
+    } catch (err) {
+      setError(err.message || 'No se pudo actualizar el precio.')
+      return false
+    } finally {
+      setSavingPrecio(false)
+    }
+  }
+
   const cotizacion = detalle?.cotizacion ?? {}
   const items = detalle?.items ?? []
   const proveedores = detalle?.proveedores ?? []
@@ -221,7 +308,7 @@ export function CotizacionDetallePage() {
   const currentStepIndex = ESTADO_STEPS.findIndex((s) => s.id === cotizacion.estado)
   const nextStep = NEXT_STEP[cotizacion.estado] ?? null
   const advanceMissing = nextStep
-    ? getAdvanceRequirement(cotizacion.estado, items, proveedores)
+    ? getAdvanceRequirement(cotizacion.estado, items, proveedores, cuadro)
     : ''
 
   const canEdit = cotizacion.estado === 'borrador' || cotizacion.estado === 'en_cotizacion'
@@ -549,7 +636,11 @@ export function CotizacionDetallePage() {
             )}
           </div>
 
-          <div className="bg-white rounded-xl border border-neutral-200 shadow-xs overflow-hidden">
+          <div
+            className={`bg-white rounded-xl border border-neutral-200 shadow-xs ${
+              activeTab === 'items' ? 'overflow-hidden' : ''
+            }`}
+          >
             {activeTab === 'items' && (
               items.length === 0 ? (
                 <div className="p-8 text-center text-sm text-brand-gray">
@@ -608,132 +699,34 @@ export function CotizacionDetallePage() {
               ) : (
                 <div className="p-5 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                   {proveedores.map((prov, idx) => (
-                    <div
+                    <ProveedorCard
                       key={prov.id ?? idx}
-                      className="rounded-xl border border-neutral-200 bg-white p-4 flex flex-col justify-between gap-4 hover:border-brand-red/40 transition-colors"
-                    >
-                      <div className="space-y-3">
-                        <div className="flex items-start justify-between gap-2">
-                          <div className="min-w-0">
-                            <h3 className="text-sm font-bold text-neutral-900 truncate" title={prov.razon_social}>
-                              {prov.razon_social ?? '—'}
-                            </h3>
-                            <p className="text-xs text-brand-gray">
-                              RUC: {prov.ruc ?? '—'}
-                            </p>
-                          </div>
-                          {prov.solicitud_enviada_at && (
-                            <span className="shrink-0 px-2 py-0.5 rounded-full text-[11px] font-medium bg-emerald-50 text-emerald-700 border border-emerald-200">
-                              Enviado
-                              {Number(prov.solicitud_envios) > 1
-                                ? ` (${prov.solicitud_envios})`
-                                : ''}
-                            </span>
-                          )}
-                        </div>
-
-                        {prov.solicitud_error && (
-                          <p className="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5">
-                            {prov.solicitud_error}
-                          </p>
-                        )}
-
-                        <div className="grid grid-cols-2 gap-2 text-xs pt-2 border-t border-neutral-100">
-                          <div>
-                            <p className="text-brand-gray">Celular</p>
-                            <p className="font-medium text-neutral-800 truncate">
-                              {prov.celular ?? prov.telefono ?? '—'}
-                            </p>
-                          </div>
-                          <div>
-                            <p className="text-brand-gray">Entrega</p>
-                            <p className="font-medium text-neutral-800 truncate">
-                              {prov.tiempo_entrega ?? '—'}
-                            </p>
-                          </div>
-                          <div className="col-span-2">
-                            <p className="text-brand-gray">Forma de pago</p>
-                            <p className="font-medium text-neutral-800 truncate">
-                              {prov.forma_pago ?? '—'}
-                            </p>
-                          </div>
-                        </div>
-                      </div>
-
-                      <div className="space-y-2 pt-3 border-t border-neutral-100">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <button
-                            type="button"
-                            onClick={() => handleDownloadSolicitud(prov)}
-                            disabled={downloadingProvId === prov.id}
-                            className="px-2.5 py-1.5 rounded-lg text-xs font-medium border border-neutral-300 bg-white text-neutral-700 hover:border-brand-red hover:text-brand-red disabled:opacity-50 transition-colors cursor-pointer"
-                          >
-                            {downloadingProvId === prov.id ? 'Descargando...' : 'Excel solicitud'}
-                          </button>
-
-                          {canEdit && (
-                            <button
-                              type="button"
-                              onClick={() => setImportProveedor(prov)}
-                              className="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-brand-red text-white hover:bg-brand-red-dark transition-colors cursor-pointer"
-                            >
-                              Importar Excel
-                            </button>
-                          )}
-                        </div>
-
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <button
-                            type="button"
-                            onClick={() => setSelectedProveedor(prov)}
-                            className="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-neutral-100 text-neutral-700 hover:bg-brand-red hover:text-white transition-colors cursor-pointer"
-                          >
-                            Más información
-                          </button>
-
-                          {canEdit ? (
-                            <button
-                              type="button"
-                              onClick={() => setWhatsappProveedores([prov])}
-                              className="inline-flex items-center px-2.5 py-1.5 rounded-lg text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 transition-colors cursor-pointer"
-                            >
-                              WhatsApp
-                            </button>
-                          ) : (
-                            prov.whatsapp_url && (
-                              <a
-                                href={prov.whatsapp_url}
-                                target="_blank"
-                                rel="noreferrer"
-                                className="inline-flex items-center px-2.5 py-1.5 rounded-lg text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 transition-colors"
-                              >
-                                WhatsApp
-                              </a>
-                            )
-                          )}
-                        </div>
-                      </div>
-                    </div>
+                      proveedor={prov}
+                      canEdit={canEdit}
+                      downloading={downloadingProvId === prov.id}
+                      onSelect={setSelectedProveedor}
+                      onDownloadSolicitud={handleDownloadSolicitud}
+                      onDownloadSolicitudPdf={handleDownloadSolicitudPdf}
+                      onImportPrecios={setImportProveedor}
+                      onSendWhatsapp={(p) => setWhatsappProveedores([p])}
+                    />
                   ))}
                 </div>
               )
             )}
 
             {activeTab === 'cuadro' && (
-              cuadro ? (
-                <div className="p-6 space-y-4">
-                  <p className="text-xs text-brand-gray">
-                    Datos del cuadro comparativo devueltos por el servidor (precios con IGV):
-                  </p>
-                  <pre className="p-4 rounded-lg bg-neutral-50 border border-neutral-200 text-xs text-neutral-800 overflow-x-auto max-h-96">
-                    {JSON.stringify(cuadro, null, 2)}
-                  </pre>
-                </div>
-              ) : (
-                <div className="p-8 text-center text-sm text-brand-gray">
-                  No hay cuadro comparativo disponible todavía. Agrega proveedores y carga sus precios.
-                </div>
-              )
+              <CuadroComparativo
+                key={reloadKey}
+                cuadro={cuadro}
+                moneda={cotizacion.moneda || 'PEN'}
+                canEdit={canEdit}
+                adjudicando={adjudicando}
+                savingPrecio={savingPrecio}
+                onAdjudicarMejorPrecio={handleAdjudicarMejorPrecio}
+                onAdjudicarSeleccion={handleAdjudicarSeleccion}
+                onGuardarPrecio={handleGuardarPrecio}
+              />
             )}
           </div>
         </div>

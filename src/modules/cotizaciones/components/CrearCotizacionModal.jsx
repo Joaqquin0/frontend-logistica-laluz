@@ -54,6 +54,7 @@ export function CrearCotizacionModal({
     requerimientos.map((r) => r.empresa_db?.trim()).filter(Boolean),
   )
   const hasMultipleEmpresas = uniqueEmpresas.size > 1
+  const isReadOnlyReqs = initialRequerimientos.length > 0
 
   function handleReqChange(index, field, value) {
     setRequerimientos((prev) =>
@@ -253,91 +254,140 @@ export function CrearCotizacionModal({
           <div className="space-y-2">
             <div className="flex items-center justify-between">
               <p className="text-xs font-semibold text-neutral-700 uppercase tracking-wide">
-                Requerimientos ({requerimientos.length})
+                Requerimientos seleccionados ({requerimientos.length})
               </p>
-              <button
-                type="button"
-                onClick={handleAddReq}
-                className="text-xs font-medium text-brand-red hover:underline cursor-pointer"
-              >
-                + Agregar fila
-              </button>
+              {!isReadOnlyReqs && (
+                <button
+                  type="button"
+                  onClick={handleAddReq}
+                  className="text-xs font-medium text-brand-red hover:underline cursor-pointer"
+                >
+                  + Agregar fila
+                </button>
+              )}
             </div>
 
-            <div className="space-y-2">
-              {requerimientos.map((req, idx) => (
-                <div
-                  key={idx}
-                  className="grid grid-cols-12 gap-2 items-center bg-neutral-50 p-2.5 rounded-lg border border-neutral-200"
-                >
-                  <select
-                    value={req.empresa_db}
-                    onChange={(e) => handleReqChange(idx, 'empresa_db', e.target.value)}
-                    className="col-span-4 px-2 py-1.5 rounded border border-neutral-300 bg-white text-xs"
-                  >
-                    {EMPRESAS.map((emp) => (
-                      <option key={emp} value={emp}>
-                        {emp}
-                      </option>
+            {isReadOnlyReqs ? (
+              <div className="rounded-lg border border-neutral-200 overflow-hidden bg-neutral-50/50">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-neutral-100 border-b border-neutral-200 uppercase text-brand-gray">
+                    <tr>
+                      <th className="px-3 py-2 font-semibold">N° Req.</th>
+                      <th className="px-3 py-2 font-semibold">Empresa</th>
+                      <th className="px-3 py-2 font-semibold">Periodo</th>
+                      <th className="px-3 py-2 font-semibold">Ítems</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-neutral-200/70">
+                    {requerimientos.map((req, idx) => (
+                      <tr key={`${req.empresa_db}-${req.ano_periodo}-${req.cod_periodo}-${req.num_requeri}-${idx}`}>
+                        <td className="px-3 py-2 font-semibold text-neutral-900 whitespace-nowrap">
+                          {req.num_requeri}
+                        </td>
+                        <td className="px-3 py-2 text-neutral-700 whitespace-nowrap">
+                          {req.empresa_db}
+                        </td>
+                        <td className="px-3 py-2 text-neutral-700 whitespace-nowrap">
+                          {req.ano_periodo}-{req.cod_periodo}
+                        </td>
+                        <td className="px-3 py-2 text-neutral-700">
+                          {Array.isArray(req.articulos) && req.articulos.length > 0 ? (
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span className="px-2 py-0.5 rounded-full bg-brand-red/10 text-brand-red font-medium whitespace-nowrap">
+                                {req.articulos.length} ítem(s)
+                              </span>
+                              <span
+                                className="text-brand-gray break-all"
+                                title={req.articulos.join(', ')}
+                              >
+                                {req.articulos.join(', ')}
+                              </span>
+                            </div>
+                          ) : (
+                            <span className="text-brand-gray">Todos los ítems</span>
+                          )}
+                        </td>
+                      </tr>
                     ))}
-                  </select>
-                  <input
-                    type="text"
-                    value={req.ano_periodo}
-                    onChange={(e) => handleReqChange(idx, 'ano_periodo', e.target.value)}
-                    placeholder="Año"
-                    className="col-span-2 px-2 py-1.5 rounded border border-neutral-300 bg-white text-xs"
-                  />
-                  <input
-                    type="text"
-                    value={req.cod_periodo}
-                    onChange={(e) => handleReqChange(idx, 'cod_periodo', e.target.value)}
-                    placeholder="Periodo"
-                    className="col-span-2 px-2 py-1.5 rounded border border-neutral-300 bg-white text-xs"
-                  />
-                  <input
-                    type="text"
-                    value={req.num_requeri}
-                    onChange={(e) => handleReqChange(idx, 'num_requeri', e.target.value)}
-                    placeholder="N° Req."
-                    className="col-span-3 px-2 py-1.5 rounded border border-neutral-300 bg-white text-xs"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => handleRemoveReq(idx)}
-                    disabled={requerimientos.length <= 1}
-                    className="col-span-1 text-center text-neutral-400 hover:text-brand-red disabled:opacity-30 cursor-pointer"
-                    aria-label="Quitar fila"
+                  </tbody>
+                </table>
+              </div>
+            ) : (
+              <div className="space-y-2">
+                {requerimientos.map((req, idx) => (
+                  <div
+                    key={idx}
+                    className="grid grid-cols-12 gap-2 items-center bg-neutral-50 p-2.5 rounded-lg border border-neutral-200"
                   >
-                    ×
-                  </button>
-                  <div className="col-span-12 flex items-center gap-2 text-[11px]">
-                    {Array.isArray(req.articulos) && req.articulos.length > 0 ? (
-                      <>
-                        <span className="px-2 py-0.5 rounded-full bg-brand-red/10 text-brand-red font-medium">
-                          {req.articulos.length} ítem(s) seleccionados
-                        </span>
-                        <span
-                          className="text-brand-gray truncate"
-                          title={req.articulos.join(', ')}
-                        >
-                          {req.articulos.join(', ')}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => handleIncludeAllItems(idx)}
-                          className="ml-auto shrink-0 font-medium text-brand-red hover:underline cursor-pointer"
-                        >
-                          Incluir todos
-                        </button>
-                      </>
-                    ) : (
-                      <span className="text-brand-gray">Todos los ítems del requerimiento</span>
-                    )}
+                    <select
+                      value={req.empresa_db}
+                      onChange={(e) => handleReqChange(idx, 'empresa_db', e.target.value)}
+                      className="col-span-4 px-2 py-1.5 rounded border border-neutral-300 bg-white text-xs"
+                    >
+                      {EMPRESAS.map((emp) => (
+                        <option key={emp} value={emp}>
+                          {emp}
+                        </option>
+                      ))}
+                    </select>
+                    <input
+                      type="text"
+                      value={req.ano_periodo}
+                      onChange={(e) => handleReqChange(idx, 'ano_periodo', e.target.value)}
+                      placeholder="Año"
+                      className="col-span-2 px-2 py-1.5 rounded border border-neutral-300 bg-white text-xs"
+                    />
+                    <input
+                      type="text"
+                      value={req.cod_periodo}
+                      onChange={(e) => handleReqChange(idx, 'cod_periodo', e.target.value)}
+                      placeholder="Periodo"
+                      className="col-span-2 px-2 py-1.5 rounded border border-neutral-300 bg-white text-xs"
+                    />
+                    <input
+                      type="text"
+                      value={req.num_requeri}
+                      onChange={(e) => handleReqChange(idx, 'num_requeri', e.target.value)}
+                      placeholder="N° Req."
+                      className="col-span-3 px-2 py-1.5 rounded border border-neutral-300 bg-white text-xs"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => handleRemoveReq(idx)}
+                      disabled={requerimientos.length <= 1}
+                      className="col-span-1 text-center text-neutral-400 hover:text-brand-red disabled:opacity-30 cursor-pointer"
+                      aria-label="Quitar fila"
+                    >
+                      ×
+                    </button>
+                    <div className="col-span-12 flex items-center gap-2 text-[11px]">
+                      {Array.isArray(req.articulos) && req.articulos.length > 0 ? (
+                        <>
+                          <span className="px-2 py-0.5 rounded-full bg-brand-red/10 text-brand-red font-medium">
+                            {req.articulos.length} ítem(s) seleccionados
+                          </span>
+                          <span
+                            className="text-brand-gray truncate"
+                            title={req.articulos.join(', ')}
+                          >
+                            {req.articulos.join(', ')}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => handleIncludeAllItems(idx)}
+                            className="ml-auto shrink-0 font-medium text-brand-red hover:underline cursor-pointer"
+                          >
+                            Incluir todos
+                          </button>
+                        </>
+                      ) : (
+                        <span className="text-brand-gray">Todos los ítems del requerimiento</span>
+                      )}
+                    </div>
                   </div>
-                </div>
-              ))}
-            </div>
+                ))}
+              </div>
+            )}
           </div>
 
           <div className="pt-2 border-t border-neutral-200 flex items-center justify-end gap-3">

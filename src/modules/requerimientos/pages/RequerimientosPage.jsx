@@ -235,21 +235,6 @@ export function RequerimientosPage() {
     })
   }
 
-  function clearRowSelection(row) {
-    const key = getReqKey(row)
-    setSelectedReqMap((prev) => {
-      if (!prev[key]) return prev
-      const next = { ...prev }
-      delete next[key]
-      return next
-    })
-  }
-
-  function selectWholeRow(row) {
-    const key = getReqKey(row)
-    setSelectedReqMap((prev) => ({ ...prev, [key]: toCotizacionReq(row) }))
-  }
-
   function toggleItemSelection(row, code) {
     const key = getReqKey(row)
     const allCodes = getItemCodes(itemsCache[key]?.items)
@@ -526,23 +511,29 @@ export function RequerimientosPage() {
                     return (
                       <Fragment key={`${reqKey}-${idx}`}>
                       <tr className={`transition-colors ${rowClass}`}>
-                        <td className="p-0 w-9">
+                        <td className="p-0 w-10">
                           <button
                             type="button"
                             onClick={() => toggleExpanded(row)}
                             aria-expanded={isExpanded}
                             aria-label={isExpanded ? 'Ocultar ítems' : 'Ver ítems'}
                             title={isExpanded ? 'Ocultar ítems' : 'Ver y seleccionar ítems'}
-                            className="flex items-center justify-center w-9 h-11 text-neutral-500 hover:text-brand-red cursor-pointer"
+                            className="flex items-center justify-center w-10 h-11 text-neutral-600 hover:text-brand-red hover:bg-neutral-100 rounded-md transition-colors cursor-pointer"
                           >
-                            <span
+                            <svg
                               aria-hidden="true"
-                              className={`inline-block text-base leading-none transition-transform ${
-                                isExpanded ? 'rotate-90' : ''
+                              viewBox="0 0 20 20"
+                              fill="currentColor"
+                              className={`w-4 h-4 transition-transform ${
+                                isExpanded ? 'rotate-90 text-brand-red' : ''
                               }`}
                             >
-                              ▸
-                            </span>
+                              <path
+                                fillRule="evenodd"
+                                d="M7.21 14.77a.75.75 0 01.02-1.06L11.168 10 7.23 6.29a.75.75 0 111.04-1.08l4.5 4.25a.75.75 0 010 1.08l-4.5 4.25a.75.75 0 01-1.06-.02z"
+                                clipRule="evenodd"
+                              />
+                            </svg>
                           </button>
                         </td>
                         <td className="p-0 w-11">
@@ -583,12 +574,9 @@ export function RequerimientosPage() {
                                       sede: row.sede ?? row.SEDE ?? '',
                                     })
                                   }
-                                  className="inline-flex items-center gap-1 font-semibold text-brand-red hover:underline cursor-pointer"
+                                  className="font-semibold text-brand-red underline underline-offset-2 decoration-brand-red/40 hover:decoration-brand-red hover:text-brand-red-dark transition-colors cursor-pointer"
                                 >
-                                  <span>{row[col] ?? '—'}</span>
-                                  <span aria-hidden="true" className="text-base leading-none">
-                                    ›
-                                  </span>
+                                  {row[col] ?? '—'}
                                 </button>
                               ) : (
                                 renderCell(col, row[col], wrapColumns.has(col))
@@ -607,8 +595,6 @@ export function RequerimientosPage() {
                               selectedCodes={selectedCodes}
                               wholeSelected={isChecked}
                               onToggleItem={(code) => toggleItemSelection(row, code)}
-                              onSelectAll={() => selectWholeRow(row)}
-                              onClearAll={() => clearRowSelection(row)}
                               onRetry={() => loadItems(row, { force: true })}
                             />
                           </td>
