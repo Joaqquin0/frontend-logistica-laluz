@@ -299,7 +299,20 @@ export function PreciosArticuloModal({ item, onClose }) {
                             <td className="px-3 py-2 text-neutral-800">
                               {p.proveedor || '—'}
                               {p.mejor_precio && (
-                                <span className="ml-2 px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 font-medium">
+                                <span className="ml-2 inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-neutral-100 border border-neutral-200 text-neutral-700 text-[10px] font-semibold">
+                                  <svg
+                                    className="w-3 h-3 text-neutral-500"
+                                    viewBox="0 0 24 24"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    strokeWidth="2"
+                                    strokeLinecap="round"
+                                    strokeLinejoin="round"
+                                    aria-hidden="true"
+                                   
+                                  >
+                                    <path d="m12 2 3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2Z" />
+                                  </svg>
                                   Mejor
                                 </span>
                               )}

@@ -1,99 +1,118 @@
+import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import { dashboardService } from '@/modules/dashboard/services/dashboardService'
 
-export function EmpresasBreakdownCard({ empresas = [], error = '' }) {
-  const rows = empresas
-    .map(dashboardService.normalizeEmpresaRow)
-    .sort((a, b) => b.total - a.total)
+function formatShortDate(value) {
+  if (!value) return '—'
+  const match = String(value).match(/^(\d{4})-(\d{2})-(\d{2})/)
+  if (match) return `${match[3]}/${match[2]}/${match[1]}`
+  return String(value)
+}
 
-  const maxTotal = rows.reduce((max, item) => Math.max(max, item.total), 0)
+function buildReqUrl(empresaDb, desde, hasta, estado = '') {
+  const params = new URLSearchParams()
+  if (empresaDb) params.set('empresa_db', empresaDb)
+  if (desde) params.set('desde', desde)
+  if (hasta) params.set('hasta', hasta)
+  if (estado) params.set('estado', estado)
+  const query = params.toString()
+  return query ? `/requerimientos?${query}` : '/requerimientos'
+}
+
+export function EmpresasBreakdownCard({ empresas = [], desde = '', hasta = '', error = '' }) {
+  const [showEmpty, setShowEmpty] = useState(false)
+
+  const normalized = empresas
+    .map(dashboardService.normalizeEmpresaRow)
+    .sort((a, b) => b.total - a.total || a.nombre.localeCompare(b.nombre, 'es'))
+
+  const conRequerimientos = normalized.filter((row) => row.total > 0)
+  const sinRequerimientos = normalized.filter((row) => row.total === 0)
+  const visibleRows = showEmpty ? normalized : conRequerimientos
+  const totalGeneral = conRequerimientos.reduce((sum, row) => sum + row.total, 0)
 
   return (
-    <div className="bg-white rounded-xl border border-neutral-200 shadow-xs p-5 flex flex-col">
-      <div className="flex flex-wrap items-start justify-between gap-2 mb-4">
-        <div>
-          <h2 className="text-base font-semibold text-neutral-900">Requerimientos por empresa</h2>
-          <p className="text-xs text-brand-gray">Desglose por estado en el periodo seleccionado.</p>
-        </div>
-        <div className="flex items-center gap-3 text-[11px] text-neutral-600">
-          <span className="inline-flex items-center gap-1.5">
-            <span className="w-2.5 h-2.5 rounded-xs bg-amber-400" />
-            Sin autorizar
-          </span>
-          <span className="inline-flex items-center gap-1.5">
-            <span className="w-2.5 h-2.5 rounded-xs bg-emerald-500" />
-            Autorizados
-          </span>
-          <span className="inline-flex items-center gap-1.5">
-            <span className="w-2.5 h-2.5 rounded-xs bg-neutral-300" />
-            Otros
-          </span>
-        </div>
+    <div className="bg-white rounded-xl border border-neutral-200 p-5">
+      <div className="flex flex-wrap items-baseline justify-between gap-2 mb-3">
+        <h2 className="text-base font-semibold text-neutral-900">Requerimientos</h2>
+        <span className="text-xs font-medium text-brand-gray tabular-nums">
+          {totalGeneral} en total
+        </span>
       </div>
 
       {error ? (
         <p className="text-sm text-brand-red py-4">{error}</p>
-      ) : rows.length === 0 ? (
+      ) : normalized.length === 0 ? (
         <p className="text-sm text-brand-gray py-6 text-center">
-          No hay requerimientos registrados en este periodo.
+          No hay empresas disponibles en este periodo.
         </p>
       ) : (
-        <div className="space-y-3 overflow-x-auto">
-          {rows.map((row) => {
-            const widthPct = maxTotal > 0 ? (row.total / maxTotal) * 100 : 0
-            const sinAutPct = row.total > 0 ? (row.sinAutorizar / row.total) * 100 : 0
-            const autPct = row.total > 0 ? (row.autorizados / row.total) * 100 : 0
-            const otrosPct = row.total > 0 ? (row.otros / row.total) * 100 : 0
+        <>
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm border-collapse">
+              <thead>
+                <tr className="border-b border-neutral-200 text-xs text-brand-gray">
+                  <th className="py-2 pr-3 text-left font-medium">Empresa</th>
+                  <th className="py-2 px-2 text-right font-medium">Sin aut.</th>
+                  <th className="py-2 px-2 text-right font-medium">Total</th>
+                  <th className="py-2 pl-2 text-right font-medium hidden xl:table-cell">Último</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-neutral-100">
+                {visibleRows.length === 0 ? (
+                  <tr>
+                    <td colSpan={4} className="py-6 text-center text-sm text-brand-gray">
+                      No hay requerimientos registrados en este periodo.
+                    </td>
+                  </tr>
+                ) : (
+                  visibleRows.map((row) => (
+                    <tr key={row.key} className="hover:bg-neutral-50 transition-colors">
+                      <td className="py-2.5 pr-3 font-medium text-neutral-900">
+                        <Link
+                          to={buildReqUrl(row.empresaDb, desde, hasta)}
+                          className="hover:text-brand-red transition-colors"
+                        >
+                          {row.nombre}
+                        </Link>
+                      </td>
+                      <td className="py-2.5 px-2 text-right tabular-nums">
+                        {row.sinAutorizar > 0 ? (
+                          <Link
+                            to={buildReqUrl(row.empresaDb, desde, hasta, 'S')}
+                            className="font-medium text-amber-700 hover:underline"
+                          >
+                            {row.sinAutorizar}
+                          </Link>
+                        ) : (
+                          <span className="text-neutral-400">0</span>
+                        )}
+                      </td>
+                      <td className="py-2.5 px-2 text-right tabular-nums font-semibold text-neutral-900">
+                        {row.total}
+                      </td>
+                      <td className="py-2.5 pl-2 text-right tabular-nums text-xs text-brand-gray hidden xl:table-cell">
+                        {formatShortDate(row.ultimo)}
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
 
-            return (
-              <div key={row.key} className="space-y-1">
-                <div className="flex items-baseline justify-between gap-2 text-xs">
-                  <span className="font-medium text-neutral-800 truncate" title={row.nombre}>
-                    {row.nombre}
-                  </span>
-                  <div className="flex items-center gap-2 shrink-0 tabular-nums text-neutral-600">
-                    <span className="text-amber-700" title="Sin autorizar">
-                      S: {row.sinAutorizar}
-                    </span>
-                    <span className="text-emerald-700" title="Autorizados">
-                      A: {row.autorizados}
-                    </span>
-                    <span className="font-semibold text-neutral-900" title="Total">
-                      {row.total}
-                    </span>
-                  </div>
-                </div>
-                <div className="h-2.5 w-full rounded-full bg-neutral-100 overflow-hidden">
-                  <div
-                    className="h-full flex rounded-full overflow-hidden transition-all duration-300"
-                    style={{ width: `${Math.max(widthPct, row.total > 0 ? 2 : 0)}%` }}
-                  >
-                    {row.sinAutorizar > 0 && (
-                      <div
-                        className="h-full bg-amber-400"
-                        style={{ width: `${sinAutPct}%` }}
-                        title={`Sin autorizar: ${row.sinAutorizar}`}
-                      />
-                    )}
-                    {row.autorizados > 0 && (
-                      <div
-                        className="h-full bg-emerald-500"
-                        style={{ width: `${autPct}%` }}
-                        title={`Autorizados: ${row.autorizados}`}
-                      />
-                    )}
-                    {row.otros > 0 && (
-                      <div
-                        className="h-full bg-neutral-300"
-                        style={{ width: `${otrosPct}%` }}
-                        title={`Otros estados: ${row.otros}`}
-                      />
-                    )}
-                  </div>
-                </div>
-              </div>
-            )
-          })}
-        </div>
+          {sinRequerimientos.length > 0 && (
+            <button
+              type="button"
+              onClick={() => setShowEmpty((prev) => !prev)}
+              className="mt-3 text-xs text-brand-gray hover:text-neutral-800 transition-colors cursor-pointer"
+            >
+              {sinRequerimientos.length}{' '}
+              {sinRequerimientos.length === 1 ? 'empresa' : 'empresas'} sin requerimientos (
+              {showEmpty ? 'ocultar' : 'ver'})
+            </button>
+          )}
+        </>
       )}
     </div>
   )

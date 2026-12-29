@@ -1,5 +1,5 @@
 import { useEffect, useState, useCallback, useMemo } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { cotizacionesService } from '@/modules/cotizaciones/services/cotizacionesService'
 import { CrearCotizacionModal } from '@/modules/cotizaciones/components/CrearCotizacionModal'
 import { TablePagination } from '@/shared/components/TablePagination'
@@ -19,12 +19,39 @@ const ESTADOS_COT = [
   { value: 'borrador', label: 'Borrador' },
   { value: 'en_cotizacion', label: 'En cotización' },
   { value: 'adjudicada', label: 'Adjudicada' },
+  { value: 'vencido', label: 'Vencido' },
   { value: 'anulada', label: 'Anulada' },
 ]
 
+function parseFechaLimite(raw) {
+  if (!raw) return null
+  const match = String(raw).trim().match(/^(\d{4})-(\d{2})-(\d{2})/)
+  if (!match) return null
+  return `${match[1]}-${match[2]}-${match[3]}`
+}
+
+function getTodayIso() {
+  const now = new Date()
+  const y = now.getFullYear()
+  const m = String(now.getMonth() + 1).padStart(2, '0')
+  const d = String(now.getDate()).padStart(2, '0')
+  return `${y}-${m}-${d}`
+}
+
+function isCotizacionVencida(row, todayIso) {
+  const est = String(row?.estado ?? '').trim().toLowerCase()
+  if (est === 'anulada' || est === 'adjudicada') return false
+  const fecha = parseFechaLimite(row?.fecha_limite)
+  if (!fecha) return false
+  return fecha < todayIso
+}
+
 export function CotizacionesPage() {
   const navigate = useNavigate()
-  const [estado, setEstado] = useState('')
+  const [searchParams] = useSearchParams()
+  const validEstados = new Set(['borrador', 'en_cotizacion', 'adjudicada', 'vencido', 'anulada'])
+  const initialEstado = validEstados.has(searchParams.get('estado')) ? searchParams.get('estado') : ''
+  const [estado, setEstado] = useState(initialEstado)
   const [buscar, setBuscar] = useState('')
   const [debouncedBuscar, setDebouncedBuscar] = useState('')
 
@@ -46,12 +73,27 @@ export function CotizacionesPage() {
     return () => clearTimeout(timer)
   }, [buscar])
 
+  const isVencidoFilter = estado === 'vencido'
+
   const fetchList = useCallback(async () => {
+    if (isVencidoFilter) {
+      const baseParams = { per_page: 100 }
+      if (debouncedBuscar.trim()) baseParams.buscar = debouncedBuscar.trim()
+      const first = await cotizacionesService.getAll({ ...baseParams, page: 1 })
+      const all = [...extractList(first)]
+      const lastPage = Math.min(Number(first?.last_page ?? 1), 10)
+      for (let p = 2; p <= lastPage; p += 1) {
+        const next = await cotizacionesService.getAll({ ...baseParams, page: p })
+        all.push(...extractList(next))
+      }
+      return { data: all }
+    }
+
     const params = { page, per_page: perPage }
     if (estado) params.estado = estado
     if (debouncedBuscar.trim()) params.buscar = debouncedBuscar.trim()
     return cotizacionesService.getAll(params)
-  }, [estado, debouncedBuscar, page, perPage])
+  }, [estado, isVencidoFilter, debouncedBuscar, page, perPage])
 
   useEffect(() => {
     let active = true
@@ -59,19 +101,26 @@ export function CotizacionesPage() {
     fetchList()
       .then((res) => {
         if (!active) return
-        const list = extractList(res)
-        setItems(list)
-        setError('')
-        if (typeof res?.total === 'number') {
-          setServerPagination({
-            lastPage: res.last_page ?? 1,
-            total: res.total,
-            from: res.from ?? (list.length > 0 ? 1 : 0),
-            to: res.to ?? list.length,
-          })
-        } else {
+        const rawList = extractList(res)
+        if (isVencidoFilter) {
+          const todayIso = getTodayIso()
+          const filtered = rawList.filter((row) => isCotizacionVencida(row, todayIso))
+          setItems(filtered)
           setServerPagination(null)
+        } else {
+          setItems(rawList)
+          if (typeof res?.total === 'number') {
+            setServerPagination({
+              lastPage: res.last_page ?? 1,
+              total: res.total,
+              from: res.from ?? (rawList.length > 0 ? 1 : 0),
+              to: res.to ?? rawList.length,
+            })
+          } else {
+            setServerPagination(null)
+          }
         }
+        setError('')
       })
       .catch((err) => {
         if (!active) return
@@ -86,18 +135,36 @@ export function CotizacionesPage() {
     return () => {
       active = false
     }
-  }, [fetchList, reloadKey])
+  }, [fetchList, isVencidoFilter, reloadKey])
 
   const visibleColumns = useMemo(
     () => getVisibleColumns(items).filter((col) => col.toLowerCase() !== 'id'),
     [items],
   )
   const wrapColumns = useMemo(() => getWrapColumns(items, visibleColumns), [items, visibleColumns])
-  const totalItems = serverPagination?.total ?? items.length
-  const totalPages = Math.max(1, serverPagination?.lastPage ?? 1)
+  const totalItems = isVencidoFilter ? items.length : (serverPagination?.total ?? items.length)
+  const totalPages = Math.max(
+    1,
+    isVencidoFilter ? Math.ceil(items.length / perPage) : (serverPagination?.lastPage ?? 1),
+  )
   const safePage = Math.min(page, totalPages)
-  const rangeFrom = totalItems === 0 ? 0 : (serverPagination?.from ?? 1)
-  const rangeTo = totalItems === 0 ? 0 : (serverPagination?.to ?? items.length)
+  const displayItems = useMemo(() => {
+    if (!isVencidoFilter) return items
+    const start = (safePage - 1) * perPage
+    return items.slice(start, start + perPage)
+  }, [isVencidoFilter, items, safePage, perPage])
+  const rangeFrom =
+    totalItems === 0
+      ? 0
+      : isVencidoFilter
+        ? (safePage - 1) * perPage + 1
+        : (serverPagination?.from ?? 1)
+  const rangeTo =
+    totalItems === 0
+      ? 0
+      : isVencidoFilter
+        ? Math.min(safePage * perPage, totalItems)
+        : (serverPagination?.to ?? items.length)
 
   function triggerReload() {
     setLoading(true)
@@ -210,7 +277,7 @@ export function CotizacionesPage() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-neutral-100">
-                  {items.map((row, idx) => {
+                  {displayItems.map((row, idx) => {
                     const hasId = row.id !== undefined && row.id !== null
                     return (
                       <tr

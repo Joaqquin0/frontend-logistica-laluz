@@ -1,4 +1,5 @@
 import { Fragment, useEffect, useState, useCallback, useMemo } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { requerimientosService } from '@/modules/requerimientos/services/requerimientosService'
 import { RequerimientoDetalleModal } from '@/modules/requerimientos/components/RequerimientoDetalleModal'
 import { RequerimientoItemsPanel } from '@/modules/requerimientos/components/RequerimientoItemsPanel'
@@ -96,12 +97,20 @@ function compareRowValues(a, b, direction) {
 }
 
 export function RequerimientosPage() {
+  const [searchParams] = useSearchParams()
   const [defaultRange] = useState(getCurrentMonthRange)
-  const [empresaDb, setEmpresaDb] = useState('')
+  const validEstados = new Set(['S', 'A', 'C', 'X'])
+  const isValidDate = (v) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v)
+  const initialEmpresa = searchParams.get('empresa_db') || ''
+  const initialEstado = validEstados.has(searchParams.get('estado')) ? searchParams.get('estado') : ''
+  const initialDesde = isValidDate(searchParams.get('desde')) ? searchParams.get('desde') : defaultRange.desde
+  const initialHasta = isValidDate(searchParams.get('hasta')) ? searchParams.get('hasta') : defaultRange.hasta
+
+  const [empresaDb, setEmpresaDb] = useState(initialEmpresa)
   const [ubicacionDe, setUbicacionDe] = useState('')
-  const [estado, setEstado] = useState('')
-  const [desde, setDesde] = useState(defaultRange.desde)
-  const [hasta, setHasta] = useState(defaultRange.hasta)
+  const [estado, setEstado] = useState(initialEstado)
+  const [desde, setDesde] = useState(initialDesde)
+  const [hasta, setHasta] = useState(initialHasta)
   const [buscar, setBuscar] = useState('')
   const [debouncedBuscar, setDebouncedBuscar] = useState('')
 
