@@ -442,25 +442,32 @@ export function CotizacionDetallePage() {
             {ESTADO_STEPS.map((step, index) => {
               const isCurrent = index === currentStepIndex
               const isCompleted = currentStepIndex >= 0 && index < currentStepIndex
+              const shouldPulse = isCurrent && step.id !== 'adjudicada'
               return (
                 <div key={step.id} className="flex items-center gap-2 sm:gap-3 shrink-0">
                   <div className="inline-flex items-center gap-1.5 text-xs sm:text-sm">
-                    <span
-                      className={`inline-block w-2.5 h-2.5 rounded-full border ${
-                        isCurrent
-                          ? 'bg-brand-red border-brand-red'
-                          : isCompleted
-                            ? 'bg-emerald-600 border-emerald-600'
-                            : 'bg-white border-neutral-400'
-                      }`}
-                    />
+                    <span className="relative inline-flex w-2.5 h-2.5 shrink-0">
+                      {shouldPulse && (
+                        <span
+                          aria-hidden="true"
+                          className="absolute inline-flex h-full w-full rounded-full bg-brand-red/60 animate-ping motion-reduce:animate-none"
+                        />
+                      )}
+                      <span
+                        className={`relative inline-flex w-2.5 h-2.5 rounded-full border ${
+                          isCurrent || isCompleted
+                            ? 'bg-brand-red border-brand-red'
+                            : 'bg-white border-neutral-300'
+                        }`}
+                      />
+                    </span>
                     <span
                       className={
                         isCurrent
                           ? 'font-semibold text-neutral-900'
                           : isCompleted
-                            ? 'font-medium text-emerald-700'
-                            : 'text-neutral-500'
+                            ? 'font-medium text-brand-red'
+                            : 'text-neutral-400'
                       }
                     >
                       {step.label}
@@ -469,7 +476,7 @@ export function CotizacionDetallePage() {
                   {index < ESTADO_STEPS.length - 1 && (
                     <span
                       className={`w-8 sm:w-14 h-px ${
-                        currentStepIndex > index ? 'bg-emerald-500' : 'bg-neutral-300'
+                        currentStepIndex > index ? 'bg-brand-red/60' : 'bg-neutral-200'
                       }`}
                     />
                   )}

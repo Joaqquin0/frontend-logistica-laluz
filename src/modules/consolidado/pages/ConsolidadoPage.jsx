@@ -1,5 +1,6 @@
 import { useEffect, useState, useCallback, useMemo } from 'react'
 import { consolidadoService } from '@/modules/consolidado/services/consolidadoService'
+import { PreciosArticuloModal } from '@/modules/consolidado/components/PreciosArticuloModal'
 import { EmpresaChips } from '@/shared/components/EmpresaChips'
 import { TablePagination } from '@/shared/components/TablePagination'
 import { SkeletonTable } from '@/shared/components/skeleton'
@@ -36,6 +37,7 @@ export function ConsolidadoPage() {
   const [perPage, setPerPage] = useState(20)
 
   const [items, setItems] = useState([])
+  const [selectedItem, setSelectedItem] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [reloadKey, setReloadKey] = useState(0)
@@ -112,7 +114,7 @@ export function ConsolidadoPage() {
       <div>
         <h1 className="text-2xl font-bold text-neutral-900">Consolidado</h1>
         <p className="text-sm text-brand-gray">
-          Artículos agrupados por empresa (razón social).
+          Artículos agrupados por empresa (razón social). Haz clic en una fila para ver último precio y proveedores.
         </p>
       </div>
 
@@ -223,7 +225,7 @@ export function ConsolidadoPage() {
                   <tr>
                     {visibleColumns.map((col) => (
                       <th key={col} className="px-3 py-3 font-semibold whitespace-nowrap">
-                        {formatColumnLabel(col)}
+                        {col.toLowerCase() === 'ultimo_precio' ? 'Precio ref. HIS' : formatColumnLabel(col)}
                       </th>
                     ))}
                   </tr>
@@ -232,7 +234,9 @@ export function ConsolidadoPage() {
                   {paginatedItems.map((row, idx) => (
                     <tr
                       key={`${row.empresa_db ?? ''}-${row.cod_articulo ?? idx}`}
-                      className="hover:bg-neutral-50"
+                      onClick={() => setSelectedItem(row)}
+                      className="hover:bg-neutral-50 cursor-pointer transition-colors"
+                      title="Ver último precio y proveedores"
                     >
                       {visibleColumns.map((col) => (
                         <td
@@ -265,6 +269,13 @@ export function ConsolidadoPage() {
           </>
         )}
       </div>
+
+      {selectedItem && (
+        <PreciosArticuloModal
+          item={selectedItem}
+          onClose={() => setSelectedItem(null)}
+        />
+      )}
     </section>
   )
 }

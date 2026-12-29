@@ -557,7 +557,7 @@ export function RequerimientosPage() {
                             aria-expanded={isExpanded}
                             aria-label={isExpanded ? 'Ocultar ítems' : 'Ver ítems'}
                             title={isExpanded ? 'Ocultar ítems' : 'Ver y seleccionar ítems'}
-                            className="flex items-center justify-center w-10 h-11 text-neutral-600 hover:text-brand-red hover:bg-neutral-100 rounded-md transition-colors cursor-pointer"
+                            className="flex items-center justify-center w-10 h-11 text-neutral-600 hover:text-brand-red transition-colors cursor-pointer"
                           >
                             <svg
                               aria-hidden="true"
