@@ -29,6 +29,7 @@ const COLUMN_LABELS = {
   estado_nombre: 'Estado',
   area: 'Área',
   nom_area: 'Área',
+  ubicacion_de: 'Área',
   solicitante: 'Solicitante',
   usuario: 'Usuario',
   observacion: 'Observación',
@@ -139,6 +140,7 @@ const TEXT_COLUMNS = new Set([
   'titulo',
   'area',
   'nom_area',
+  'ubicacion_de',
   'contacto',
   'correo',
 ])

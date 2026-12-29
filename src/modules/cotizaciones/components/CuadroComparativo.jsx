@@ -270,15 +270,22 @@ export function CuadroComparativo({
         </div>
       )}
 
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[11px] text-neutral-600">
-        <span className="inline-flex items-center gap-1.5">
-          <span className="w-3 h-3 rounded-sm bg-brand-red/12 border border-brand-red/40" />
-          Adjudicado
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <span className="w-3 h-3 rounded-sm bg-neutral-200/80 border border-neutral-600" />
-          Seleccionado (preliminar)
-        </span>
+      <div className="flex flex-wrap items-center justify-between gap-3 text-[11px] text-neutral-600">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
+          <span className="inline-flex items-center gap-1.5">
+            <span className="w-3 h-3 rounded-sm bg-brand-red/12 border border-brand-red/40" />
+            Adjudicado
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="w-3 h-3 rounded-sm bg-neutral-200/80 border border-neutral-600" />
+            Seleccionado (preliminar)
+          </span>
+        </div>
+        {canEdit && (
+          <p className="text-[11px] text-neutral-500">
+            Haz clic en una opción por ítem para seleccionarla.
+          </p>
+        )}
       </div>
 
       <div className="overflow-x-auto rounded-xl border border-neutral-200">
@@ -293,7 +300,7 @@ export function CuadroComparativo({
               {proveedores.map((prov) => (
                 <th
                   key={prov.id}
-                  className="px-3.5 py-3 font-semibold min-w-[180px] border-l border-neutral-200"
+                  className="px-3.5 py-3 font-semibold w-[210px] min-w-[200px] max-w-[220px] border-l border-neutral-200"
                 >
                   <div className="truncate max-w-[190px]" title={prov.razon_social}>
                     {prov.razon_social ?? `Prov. #${prov.id}`}
@@ -409,9 +416,9 @@ export function CuadroComparativo({
                       return (
                         <td
                           key={prov.id}
-                          className="px-3.5 py-3 border-l border-neutral-200 text-neutral-400"
+                          className="p-2 border-l border-neutral-200 align-top h-px"
                         >
-                          <div className="flex items-center justify-between gap-2">
+                          <div className="h-full min-h-[104px] rounded-lg border border-dashed border-neutral-200 bg-neutral-50/50 p-2.5 flex items-start justify-between gap-2 text-neutral-400">
                             <span>{entry && entry.disponible === false ? 'No disp.' : '—'}</span>
                             {canEdit && (
                               <button
@@ -420,7 +427,7 @@ export function CuadroComparativo({
                                 disabled={busy}
                                 aria-label={`Ingresar precio de ${item.descripcion ?? 'ítem'}`}
                                 title="Ingresar precio"
-                                className="p-1 rounded border border-neutral-200 bg-white text-neutral-500 hover:border-brand-red hover:text-brand-red disabled:opacity-50 cursor-pointer"
+                                className="p-1 rounded border border-neutral-200 bg-white text-neutral-500 hover:border-brand-red hover:text-brand-red disabled:opacity-50 cursor-pointer shrink-0"
                               >
                                 <svg
                                   className="w-3.5 h-3.5"
@@ -457,112 +464,166 @@ export function CuadroComparativo({
                     return (
                       <td
                         key={prov.id}
-                        onClick={
-                          canEdit ? () => handleSelectCell(item.item_id, entry.precio_id) : undefined
-                        }
-                        className={`px-3.5 py-3 border-l border-neutral-200 space-y-1.5 transition-colors ${
-                          canEdit ? 'cursor-pointer hover:bg-neutral-50' : ''
-                        } ${
-                          isSelected
-                            ? 'bg-neutral-100/90 ring-2 ring-inset ring-neutral-700'
-                            : isAdjudicated
-                              ? 'bg-brand-red/6'
-                              : ''
-                        }`}
+                        className="p-2 border-l border-neutral-200 align-top h-px"
                       >
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-[13px] font-bold text-neutral-900 whitespace-nowrap">
-                            {formatMoney(entry.precio_con_igv ?? entry.precio_unitario, moneda)}
-                          </span>
-                          {canEdit && (
-                            <button
-                              type="button"
-                              onClick={(e) =>
-                                handleStartEdit(
-                                  e,
-                                  item.item_id,
-                                  prov.id,
-                                  entry.precio_con_igv ?? entry.precio_unitario,
-                                )
-                              }
-                              disabled={busy}
-                              aria-label={`Editar precio de ${item.descripcion ?? 'ítem'}`}
-                              title="Editar precio"
-                              className="p-1 rounded border border-neutral-200 bg-white text-neutral-500 hover:border-brand-red hover:text-brand-red disabled:opacity-50 cursor-pointer shrink-0"
-                            >
-                              <svg
-                                className="w-3.5 h-3.5"
-                                viewBox="0 0 24 24"
-                                fill="none"
-                                stroke="currentColor"
-                                strokeWidth="1.9"
-                                strokeLinecap="round"
-                                strokeLinejoin="round"
-                                aria-hidden="true"
+                        <div
+                          role={canEdit ? 'button' : undefined}
+                          tabIndex={canEdit ? 0 : undefined}
+                          aria-pressed={canEdit ? isSelected : undefined}
+                          onClick={
+                            canEdit
+                              ? () => handleSelectCell(item.item_id, entry.precio_id)
+                              : undefined
+                          }
+                          onKeyDown={
+                            canEdit
+                              ? (e) => {
+                                  if (e.key === 'Enter' || e.key === ' ') {
+                                    e.preventDefault()
+                                    handleSelectCell(item.item_id, entry.precio_id)
+                                  }
+                                }
+                              : undefined
+                          }
+                          className={`group h-full min-h-[104px] flex flex-col rounded-lg border p-2.5 space-y-1.5 transition-all ${
+                            canEdit
+                              ? 'cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-red/40'
+                              : ''
+                          } ${
+                            isSelected
+                              ? 'border-neutral-800 bg-neutral-100/90 ring-1 ring-neutral-800 shadow-sm'
+                              : isAdjudicated
+                                ? 'border-brand-red/40 bg-brand-red/6 hover:border-brand-red'
+                                : canEdit
+                                  ? 'border-neutral-200 bg-white shadow-[0_1px_2px_rgba(0,0,0,0.03)] hover:border-neutral-400 hover:shadow-sm'
+                                  : 'border-transparent bg-transparent'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <div className="flex items-center gap-2 min-w-0">
+                              {canEdit && (
+                                <span
+                                  aria-hidden="true"
+                                  className={`shrink-0 w-3.5 h-3.5 rounded-full border flex items-center justify-center transition-colors ${
+                                    isSelected
+                                      ? 'border-neutral-900 bg-neutral-900'
+                                      : isAdjudicated
+                                        ? 'border-brand-red bg-brand-red text-white'
+                                        : 'border-neutral-300 bg-white group-hover:border-neutral-500'
+                                  }`}
+                                >
+                                  {isSelected && (
+                                    <span className="w-1.5 h-1.5 rounded-full bg-white" />
+                                  )}
+                                  {!isSelected && isAdjudicated && (
+                                    <svg
+                                      className="w-2.5 h-2.5"
+                                      viewBox="0 0 24 24"
+                                      fill="none"
+                                      stroke="currentColor"
+                                      strokeWidth="3.2"
+                                      strokeLinecap="round"
+                                      strokeLinejoin="round"
+                                    >
+                                      <path d="M20 6 9 17l-5-5" />
+                                    </svg>
+                                  )}
+                                </span>
+                              )}
+                              <span className="text-[13px] font-bold text-neutral-900 whitespace-nowrap">
+                                {formatMoney(entry.precio_con_igv ?? entry.precio_unitario, moneda)}
+                              </span>
+                            </div>
+                            {canEdit && (
+                              <button
+                                type="button"
+                                onClick={(e) =>
+                                  handleStartEdit(
+                                    e,
+                                    item.item_id,
+                                    prov.id,
+                                    entry.precio_con_igv ?? entry.precio_unitario,
+                                  )
+                                }
+                                disabled={busy}
+                                aria-label={`Editar precio de ${item.descripcion ?? 'ítem'}`}
+                                title="Editar precio"
+                                className="p-1 rounded border border-neutral-200 bg-white text-neutral-500 hover:border-brand-red hover:text-brand-red disabled:opacity-50 cursor-pointer shrink-0"
                               >
-                                <path d="M12 20h9" />
-                                <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4Z" />
-                              </svg>
-                            </button>
-                          )}
-                        </div>
-
-                        <p className="text-[11px] text-neutral-600 whitespace-nowrap">
-                          Sub: {formatMoney(entry.subtotal, moneda)}
-                        </p>
-
-                        {(isBest || isAdjudicated) && (
-                          <div className="flex flex-wrap items-center gap-1">
-                            {isAdjudicated && (
-                              <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-brand-red text-white text-[10px] font-semibold">
                                 <svg
-                                  className="w-3 h-3"
+                                  className="w-3.5 h-3.5"
                                   viewBox="0 0 24 24"
                                   fill="none"
                                   stroke="currentColor"
-                                  strokeWidth="2.5"
+                                  strokeWidth="1.9"
                                   strokeLinecap="round"
                                   strokeLinejoin="round"
                                   aria-hidden="true"
                                 >
-                                  <path d="M20 6 9 17l-5-5" />
+                                  <path d="M12 20h9" />
+                                  <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4Z" />
                                 </svg>
-                                Adjudicado
-                              </span>
-                            )}
-                            {isBest && (
-                              <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-neutral-100 border border-neutral-200 text-neutral-700 text-[10px] font-semibold">
-                                <svg
-                                  className="w-3 h-3 text-neutral-500"
-                                  viewBox="0 0 24 24"
-                                  fill="none"
-                                  stroke="currentColor"
-                                  strokeWidth="2"
-                                  strokeLinecap="round"
-                                  strokeLinejoin="round"
-                                  aria-hidden="true"
-                                >
-                                  <path d="m12 2 3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2Z" />
-                                </svg>
-                                Mejor precio
-                              </span>
+                              </button>
                             )}
                           </div>
-                        )}
 
-                        {entry.marca && (
-                          <p className="text-[11px] text-neutral-500 truncate" title={entry.marca}>
-                            Marca: {entry.marca}
+                          <p className="text-[11px] text-neutral-600 whitespace-nowrap">
+                            Sub: {formatMoney(entry.subtotal, moneda)}
                           </p>
-                        )}
-                        {entry.observacion && (
-                          <p
-                            className="text-[11px] text-neutral-500 truncate max-w-[180px]"
-                            title={entry.observacion}
-                          >
-                            {entry.observacion}
-                          </p>
-                        )}
+
+                          {(isBest || isAdjudicated) && (
+                            <div className="flex flex-wrap items-center gap-1">
+                              {isAdjudicated && (
+                                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-brand-red text-white text-[10px] font-semibold">
+                                  <svg
+                                    className="w-3 h-3"
+                                    viewBox="0 0 24 24"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    strokeWidth="2.5"
+                                    strokeLinecap="round"
+                                    strokeLinejoin="round"
+                                    aria-hidden="true"
+                                  >
+                                    <path d="M20 6 9 17l-5-5" />
+                                  </svg>
+                                  Adjudicado
+                                </span>
+                              )}
+                              {isBest && (
+                                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-neutral-100 border border-neutral-200 text-neutral-700 text-[10px] font-semibold">
+                                  <svg
+                                    className="w-3 h-3 text-neutral-500"
+                                    viewBox="0 0 24 24"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    strokeWidth="2"
+                                    strokeLinecap="round"
+                                    strokeLinejoin="round"
+                                    aria-hidden="true"
+                                  >
+                                    <path d="m12 2 3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2Z" />
+                                  </svg>
+                                  Mejor precio
+                                </span>
+                              )}
+                            </div>
+                          )}
+
+                          {entry.marca && (
+                            <p className="text-[11px] text-neutral-500 truncate" title={entry.marca}>
+                              Marca: {entry.marca}
+                            </p>
+                          )}
+                          {entry.observacion && (
+                            <p
+                              className="text-[11px] text-neutral-500 truncate max-w-[180px]"
+                              title={entry.observacion}
+                            >
+                              {entry.observacion}
+                            </p>
+                          )}
+                        </div>
                       </td>
                     )
                   })}

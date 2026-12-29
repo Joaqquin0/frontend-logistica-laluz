@@ -98,6 +98,7 @@ function compareRowValues(a, b, direction) {
 export function RequerimientosPage() {
   const [defaultRange] = useState(getCurrentMonthRange)
   const [empresaDb, setEmpresaDb] = useState('')
+  const [ubicacionDe, setUbicacionDe] = useState('')
   const [estado, setEstado] = useState('')
   const [desde, setDesde] = useState(defaultRange.desde)
   const [hasta, setHasta] = useState(defaultRange.hasta)
@@ -163,10 +164,25 @@ export function RequerimientosPage() {
   }, [fetchList, reloadKey])
 
   const empresaCounts = useMemo(() => countByEmpresa(items), [items])
+  const areaOptions = useMemo(() => {
+    const unique = new Set()
+    for (const row of items) {
+      const value = String(row.ubicacion_de ?? row.UBICACION_DE ?? '').trim()
+      if (value) unique.add(value)
+    }
+    return [...unique].sort((a, b) => a.localeCompare(b, 'es', { sensitivity: 'base' }))
+  }, [items])
+  const activeUbicacionDe = ubicacionDe && areaOptions.includes(ubicacionDe) ? ubicacionDe : ''
   const filteredItems = useMemo(() => {
-    if (!empresaDb) return items
-    return items.filter((row) => (row.empresa_db ?? row.EMPRESA_DB ?? '') === empresaDb)
-  }, [items, empresaDb])
+    return items.filter((row) => {
+      if (empresaDb && (row.empresa_db ?? row.EMPRESA_DB ?? '') !== empresaDb) return false
+      if (activeUbicacionDe) {
+        const value = String(row.ubicacion_de ?? row.UBICACION_DE ?? '').trim()
+        if (value !== activeUbicacionDe) return false
+      }
+      return true
+    })
+  }, [items, empresaDb, activeUbicacionDe])
 
   const visibleColumns = useMemo(() => {
     const cols = getVisibleColumns(filteredItems)
@@ -357,6 +373,29 @@ export function RequerimientosPage() {
             {ESTADOS_REQ.map((opt) => (
               <option key={opt.value} value={opt.value}>
                 {opt.label}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div className="space-y-1">
+          <label htmlFor="req-area" className="block text-xs font-medium text-brand-gray">
+            Área
+          </label>
+          <select
+            id="req-area"
+            value={activeUbicacionDe}
+            onChange={(e) => {
+              setPage(1)
+              setUbicacionDe(e.target.value)
+            }}
+            disabled={areaOptions.length === 0}
+            className="px-3 py-2 rounded-lg border border-neutral-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-brand-red/30 focus:border-brand-red disabled:opacity-50 disabled:cursor-not-allowed max-w-56"
+          >
+            <option value="">Todas</option>
+            {areaOptions.map((area) => (
+              <option key={area} value={area}>
+                {area}
               </option>
             ))}
           </select>
