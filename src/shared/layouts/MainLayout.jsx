@@ -109,7 +109,7 @@ export function MainLayout() {
       />
 
       <aside
-        className={`fixed inset-y-0 left-0 z-40 w-64 bg-white border-r border-neutral-200 flex flex-col shrink-0 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform md:static md:translate-x-0 md:transition-[width] md:duration-200 md:ease-out md:will-change-auto ${
+        className={`fixed inset-y-0 left-0 z-40 w-64 h-screen bg-white border-r border-neutral-200 flex flex-col shrink-0 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform md:sticky md:top-0 md:h-screen md:translate-x-0 md:transition-[width] md:duration-200 md:ease-out md:will-change-auto ${
           mobileOpen ? 'translate-x-0 shadow-2xl' : '-translate-x-full'
         } ${collapsed ? 'md:w-[72px]' : 'md:w-64'}`}
       >

@@ -15,11 +15,18 @@ class RequerimientosService extends BaseService {
     }
   }
 
-  async getRequerimientos(params = {}) {
+  async getRequerimientos(params = {}, { signal } = {}) {
     try {
-      const { data } = await httpClient.get(this.resourcePath('/requerimientos'), { params })
+      const { data } = await httpClient.get(this.resourcePath('/requerimientos'), {
+        params,
+        timeout: 60000,
+        signal,
+      })
       return data
     } catch (error) {
+      if (error?.code === 'ERR_CANCELED' || error?.name === 'CanceledError' || error?.name === 'AbortError') {
+        throw error
+      }
       throw this.handleError(error)
     }
   }

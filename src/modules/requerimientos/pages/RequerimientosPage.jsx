@@ -144,26 +144,29 @@ export function RequerimientosPage() {
     return () => clearTimeout(timer)
   }, [buscar])
 
-  const fetchList = useCallback(async () => {
+  const fetchList = useCallback(async (signal) => {
     const params = {}
     if (desde) params.desde = desde
     if (hasta) params.hasta = hasta
     if (estado) params.estado = estado
     if (debouncedBuscar.trim()) params.buscar = debouncedBuscar.trim()
-    return requerimientosService.getRequerimientos(params)
+    return requerimientosService.getRequerimientos(params, { signal })
   }, [desde, hasta, estado, debouncedBuscar])
 
   useEffect(() => {
     let active = true
+    const controller = new AbortController()
 
-    fetchList()
+    fetchList(controller.signal)
       .then((res) => {
         if (!active) return
         setItems(extractList(res))
         setError('')
       })
       .catch((err) => {
-        if (!active) return
+        if (!active || err?.code === 'ERR_CANCELED' || err?.name === 'CanceledError' || err?.name === 'AbortError') {
+          return
+        }
         setItems([])
         setError(err.message || 'Error al consultar requerimientos.')
       })
@@ -173,6 +176,7 @@ export function RequerimientosPage() {
 
     return () => {
       active = false
+      controller.abort()
     }
   }, [fetchList, reloadKey])
 
