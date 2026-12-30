@@ -2,8 +2,13 @@ import { useMemo } from 'react'
 import { Skeleton } from '@/shared/components/skeleton'
 import {
   formatItemColumn,
+  formatPrice,
+  formatQuantityWithUnit,
   getItemCode,
   getItemColumns,
+  isNumericItemColumn,
+  isPriceColumn,
+  isQuantityColumn,
 } from '@/modules/requerimientos/utils/requerimientoItems'
 import { getCellClass, getWrapColumns, renderCell } from '@/shared/utils/hisTable'
 
@@ -67,15 +72,20 @@ export function RequerimientoItemsPanel({
         {selectedCount} de {items.length} ítems seleccionados
       </div>
 
-      <div className="rounded-lg border border-neutral-200 bg-white overflow-x-auto">
+      <div className="@container rounded-lg border border-neutral-200 bg-white max-h-96 overflow-auto">
         <table className="w-full text-left text-xs">
-          <thead className="bg-neutral-50 border-b border-neutral-200 uppercase text-brand-gray">
+          <thead className="sticky top-0 z-10 bg-neutral-50 shadow-[inset_0_-1px_0_#e5e5e5] uppercase text-brand-gray">
             <tr>
               <th className="w-10 p-0">
                 <span className="sr-only">Seleccionar ítem</span>
               </th>
               {columns.map((col) => (
-                <th key={col} className="px-3 py-2 font-semibold whitespace-nowrap">
+                <th
+                  key={col}
+                  className={`px-2 @2xl:px-3 py-2 font-semibold whitespace-nowrap ${
+                    isNumericItemColumn(col) ? 'text-right' : ''
+                  }`}
+                >
                   {formatItemColumn(col)}
                 </th>
               ))}
@@ -107,14 +117,24 @@ export function RequerimientoItemsPanel({
                       />
                     </label>
                   </td>
-                  {columns.map((col) => (
-                    <td
-                      key={col}
-                      className={`px-3 py-2 text-neutral-700 ${getCellClass(wrapColumns.has(col))}`}
-                    >
-                      {renderCell(col, item[col], wrapColumns.has(col))}
-                    </td>
-                  ))}
+                  {columns.map((col) => {
+                    const isNum = isNumericItemColumn(col)
+                    const content = isPriceColumn(col)
+                      ? formatPrice(item[col])
+                      : isQuantityColumn(col)
+                        ? formatQuantityWithUnit(item, item[col])
+                        : renderCell(col, item[col], wrapColumns.has(col))
+                    return (
+                      <td
+                        key={col}
+                        className={`px-2 @2xl:px-3 py-2 text-neutral-700 ${getCellClass(wrapColumns.has(col))} ${
+                          isNum ? 'text-right tabular-nums' : ''
+                        }`}
+                      >
+                        {content}
+                      </td>
+                    )
+                  })}
                 </tr>
               )
             })}

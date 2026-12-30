@@ -337,15 +337,15 @@ export function CotizacionDetallePage() {
   return (
     <section className="space-y-6">
       <div className="space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-          <div className="space-y-1 min-w-0">
+        <div className="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-4">
+          <div className="space-y-1 flex-1 min-w-0">
             <Link
               to="/cotizaciones"
               className="inline-flex items-center text-xs font-medium text-brand-gray hover:text-brand-red transition-colors"
             >
               ← Volver a Cotizaciones
             </Link>
-            <h1 className="text-2xl font-bold text-neutral-900 truncate">
+            <h1 className="text-2xl font-bold text-neutral-900 break-words leading-snug">
               {showSkeleton ? `Cotización #${id}` : cotizacion.titulo || `Cotización #${id}`}
             </h1>
           </div>
@@ -363,7 +363,7 @@ export function CotizacionDetallePage() {
                 ⋯
               </button>
               {menuOpen && canEdit && (
-                <div className="absolute right-0 mt-1.5 w-40 rounded-xl border border-neutral-200 bg-white shadow-lg py-1 z-30">
+                <div className="absolute left-0 lg:left-auto lg:right-0 mt-1.5 w-40 rounded-xl border border-neutral-200 bg-white shadow-lg py-1 z-30">
                   <button
                     type="button"
                     onClick={() => {

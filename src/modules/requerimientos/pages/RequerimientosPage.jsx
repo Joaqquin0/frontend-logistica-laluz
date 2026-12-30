@@ -3,7 +3,11 @@ import { useSearchParams } from 'react-router-dom'
 import { requerimientosService } from '@/modules/requerimientos/services/requerimientosService'
 import { RequerimientoDetalleModal } from '@/modules/requerimientos/components/RequerimientoDetalleModal'
 import { RequerimientoItemsPanel } from '@/modules/requerimientos/components/RequerimientoItemsPanel'
-import { getItemCodes, normalizeDetalle } from '@/modules/requerimientos/utils/requerimientoItems'
+import {
+  getItemCodes,
+  isNumericItemColumn,
+  normalizeDetalle,
+} from '@/modules/requerimientos/utils/requerimientoItems'
 import { CrearCotizacionModal } from '@/modules/cotizaciones/components/CrearCotizacionModal'
 import { EmpresaChips } from '@/shared/components/EmpresaChips'
 import { TablePagination } from '@/shared/components/TablePagination'
@@ -485,7 +489,7 @@ export function RequerimientosPage() {
         />
       )}
 
-      <div className="bg-white rounded-xl border border-neutral-200 shadow-xs overflow-hidden">
+      <div className="@container bg-white rounded-xl border border-neutral-200 shadow-xs overflow-hidden">
         {showSkeleton ? (
           <SkeletonTable rows={Math.min(perPage, 8)} columns={6} />
         ) : paginatedItems.length === 0 ? (
@@ -494,18 +498,19 @@ export function RequerimientosPage() {
           </div>
         ) : (
           <>
-            <div className="overflow-x-auto animate-fade-in">
-              <table className="w-full text-left text-sm">
-                <thead className="bg-neutral-50 border-b border-neutral-200 text-xs uppercase text-brand-gray">
+            <div className="max-h-[70vh] overflow-auto animate-fade-in">
+              <table className="w-full text-left text-xs @2xl:text-sm">
+                <thead className="sticky top-0 z-10 bg-neutral-50 shadow-[inset_0_-1px_0_#e5e5e5] text-xs uppercase text-brand-gray">
                   <tr>
-                    <th className="w-9 p-0">
+                    <th className="w-9 @2xl:w-10 p-0">
                       <span className="sr-only">Desplegar ítems</span>
                     </th>
-                    <th className="w-11 p-0">
+                    <th className="w-10 @2xl:w-11 p-0">
                       <span className="sr-only">Seleccionar</span>
                     </th>
                     {visibleColumns.map((col) => {
                       const isActive = sortConfig.key === col
+                      const isNum = isNumericItemColumn(col)
                       const arrow = isActive
                         ? sortConfig.direction === 'desc'
                           ? '↓'
@@ -521,7 +526,9 @@ export function RequerimientosPage() {
                                 : 'descending'
                               : 'none'
                           }
-                          className="px-3 py-3 font-semibold whitespace-nowrap"
+                          className={`px-2 @2xl:px-3 py-2.5 @2xl:py-3 font-semibold whitespace-nowrap ${
+                            isNum ? 'text-right' : ''
+                          }`}
                         >
                           <button
                             type="button"
@@ -607,10 +614,13 @@ export function RequerimientosPage() {
                           const colLower = col.toLowerCase()
                           const isReqNumCol =
                             colLower === 'num_requeri' || colLower === 'nro_requerimiento'
+                          const isNum = isNumericItemColumn(col)
                           return (
                             <td
                               key={col}
-                              className={`px-3 py-2.5 text-neutral-700 ${getCellClass(wrapColumns.has(col))}`}
+                              className={`px-2 @2xl:px-3 py-2 @2xl:py-2.5 text-neutral-700 ${getCellClass(wrapColumns.has(col))} ${
+                                isNum ? 'text-right tabular-nums' : ''
+                              }`}
                             >
                               {isReqNumCol ? (
                                 <button

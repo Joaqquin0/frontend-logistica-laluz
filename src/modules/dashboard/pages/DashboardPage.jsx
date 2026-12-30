@@ -68,6 +68,7 @@ export function DashboardPage() {
   const [defaultRange] = useState(getCurrentMonthRange)
   const [desde, setDesde] = useState(defaultRange.desde)
   const [hasta, setHasta] = useState(defaultRange.hasta)
+  const [showCustomRange, setShowCustomRange] = useState(false)
   const [reloadKey, setReloadKey] = useState(0)
 
   const [empresas, setEmpresas] = useState([])
@@ -195,21 +196,73 @@ export function DashboardPage() {
     setHasta(nextHasta)
   }
 
+  function selectPreset(preset) {
+    setShowCustomRange(false)
+    resetAndReload(preset.desde, preset.hasta)
+  }
+
   function handleRefresh() {
     setLoading(true)
     setErrors({ global: '', empresas: '', cotizaciones: '', activas: '' })
     setReloadKey((k) => k + 1)
   }
 
+  const matchesPreset = presets.some((p) => p.desde === desde && p.hasta === hasta)
+  const isCustomActive = showCustomRange || !matchesPreset
+
   return (
     <section className="space-y-5">
       <div className="flex flex-col gap-3">
-        <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-4">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <div>
             <h1 className="text-2xl font-bold text-neutral-900">Panel de Logística</h1>
             <p className="text-sm text-brand-gray">Resumen operativo de requerimientos y cotizaciones.</p>
           </div>
 
+          <button
+            type="button"
+            onClick={handleRefresh}
+            disabled={loading}
+            className="h-9 px-4 self-start sm:self-auto rounded-lg border border-neutral-300 bg-white text-sm font-medium text-neutral-800 hover:bg-neutral-50 disabled:opacity-60 transition-colors cursor-pointer"
+          >
+            Actualizar
+          </button>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-xs text-brand-gray">Periodo:</span>
+          {presets.map((preset) => {
+            const isActive = !showCustomRange && desde === preset.desde && hasta === preset.hasta
+            return (
+              <button
+                key={preset.id}
+                type="button"
+                onClick={() => selectPreset(preset)}
+                className={`px-3 py-1 rounded-full text-xs font-medium border transition-colors cursor-pointer ${
+                  isActive
+                    ? 'bg-neutral-900 text-white border-neutral-900'
+                    : 'bg-white text-neutral-700 border-neutral-300 hover:bg-neutral-50'
+                }`}
+              >
+                {preset.label}
+              </button>
+            )
+          })}
+          <button
+            type="button"
+            aria-expanded={showCustomRange}
+            onClick={() => setShowCustomRange((prev) => !prev)}
+            className={`px-3 py-1 rounded-full text-xs font-medium border transition-colors cursor-pointer ${
+              isCustomActive
+                ? 'bg-neutral-900 text-white border-neutral-900'
+                : 'bg-white text-neutral-700 border-neutral-300 hover:bg-neutral-50'
+            }`}
+          >
+            Personalizado
+          </button>
+        </div>
+
+        {showCustomRange && (
           <div className="flex flex-wrap items-end gap-2">
             <div>
               <label htmlFor="dash-desde" className="block text-[11px] font-semibold text-brand-gray mb-1">
@@ -237,37 +290,8 @@ export function DashboardPage() {
                 className="h-9 px-3 rounded-lg border border-neutral-300 bg-white text-sm text-neutral-800 focus:outline-none focus:ring-2 focus:ring-brand-red/30 focus:border-brand-red"
               />
             </div>
-            <button
-              type="button"
-              onClick={handleRefresh}
-              disabled={loading}
-              className="h-9 px-4 rounded-lg border border-neutral-300 bg-white text-sm font-medium text-neutral-800 hover:bg-neutral-50 disabled:opacity-60 transition-colors cursor-pointer"
-            >
-              Actualizar
-            </button>
           </div>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-xs text-brand-gray">Rango rápido:</span>
-          {presets.map((preset) => {
-            const isActive = desde === preset.desde && hasta === preset.hasta
-            return (
-              <button
-                key={preset.id}
-                type="button"
-                onClick={() => resetAndReload(preset.desde, preset.hasta)}
-                className={`px-3 py-1 rounded-full text-xs font-medium border transition-colors cursor-pointer ${
-                  isActive
-                    ? 'bg-neutral-900 text-white border-neutral-900'
-                    : 'bg-white text-neutral-700 border-neutral-300 hover:bg-neutral-50'
-                }`}
-              >
-                {preset.label}
-              </button>
-            )
-          })}
-        </div>
+        )}
       </div>
 
       {errors.global && (
